@@ -1,0 +1,310 @@
+.dk {
+  --gold: #efc56b;
+  --teal: #39e4c8;
+  --line: #33435c;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+  color: #f6f5ed;
+  background: radial-gradient(ellipse at top, #13203a, #050a18 75%);
+  font:
+    16px/1.4 "Space Grotesk",
+    system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+.dk,
+.dk * {
+  box-sizing: border-box;
+}
+.dk :is(button, select, input) {
+  appearance: auto;
+  border: 1px solid var(--line);
+  color: inherit;
+  background: #121e33;
+  border-radius: 8px;
+  min-height: 44px;
+  font: inherit;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.dk button {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.dk :is(button, select):enabled:hover {
+  border-color: var(--teal);
+}
+.dk :focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+.dk button:disabled {
+  color: #aab6cc;
+  background: #091020;
+  cursor: default;
+}
+.dk button[aria-pressed="true"] {
+  color: var(--teal);
+  border-color: var(--teal);
+  background: #0a3337;
+}
+.dk button.dk-apply:enabled {
+  background: var(--teal);
+  color: #05221f;
+}
+.dk button.dk-apply:enabled:hover {
+  background: #a3ffec;
+}
+.dk header,
+.dk-tray,
+.dk-list > * {
+  width: min(1280px, 100%);
+  margin: auto;
+}
+.dk header,
+.dk-tabs,
+.dk-choice,
+.dk-tray,
+.dk-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dk header,
+.dk-tray {
+  padding: 12px 20px;
+  margin-block: 0;
+}
+.dk h1 {
+  font-size: clamp(17px, 2vw, 28px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  margin: 0 auto;
+  line-height: 1.1;
+  text-align: center;
+}
+.dk h1 span {
+  color: var(--gold);
+  font-size: 0.8em;
+  font-weight: 500;
+}
+.dk-tray {
+  padding-top: 0;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.dk-choice {
+  justify-content: space-between;
+  width: 100%;
+  font-size: 14px;
+}
+.dk-choice b,
+.dk-feedback {
+  color: var(--teal);
+}
+.dk-feedback {
+  font-size: 14px;
+  width: 100%;
+}
+.dk-feedback:empty {
+  display: none;
+}
+.dk-counts,
+.dk-pages span,
+.dk-tile small,
+.dk-tile strong {
+  font:
+    600 13px/1.4 "JetBrains Mono",
+    ui-monospace,
+    monospace;
+  letter-spacing: -0.02em;
+}
+.dk-counts {
+  color: var(--gold);
+}
+.dk-list {
+  border-top: 1px solid var(--line);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 20px max(24px, env(safe-area-inset-bottom));
+  scroll-padding: 8px;
+}
+.dk-list .dk-rules {
+  font-size: 14px;
+  color: #c2cee0;
+  margin-bottom: 14px;
+}
+.dk-filters {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 8px;
+}
+.dk-pages {
+  padding: 8px 0;
+}
+.dk-pages span {
+  margin-right: auto;
+  color: #d4dfef;
+}
+.dk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 14px;
+}
+.dk-tile {
+  --accent: var(--teal);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: #101b30;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.dk-tile[data-kind="monster"] {
+  --accent: var(--gold);
+}
+.dk-tile[data-kind="trap"] {
+  --accent: #ffa2c9;
+}
+.dk-art svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-bottom: 2px solid var(--accent);
+}
+.dk-info {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.dk-tile small {
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.dk-tile h3 {
+  margin: 4px 0;
+  font-size: 18px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.dk-origin {
+  color: #aebfd7;
+  font-size: 13px;
+}
+.dk-tile strong {
+  display: block;
+  white-space: pre-wrap;
+  color: var(--accent);
+  margin-top: 8px;
+}
+.dk-tile p {
+  font-size: 14px;
+  margin: 8px 0 0;
+  color: #dee7f5;
+}
+.dk-tile button {
+  margin: auto 10px 10px;
+}
+.dk-empty {
+  text-align: center;
+  padding-top: 48px;
+}
+.dk .dk-next {
+  display: block;
+  margin: 16px auto;
+}
+.dk dialog {
+  background: #101b30;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+}
+.dk dialog::backdrop {
+  background: #020817cc;
+}
+.dk dialog h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+.dk dialog button + button {
+  margin-left: 8px;
+  color: #ffaca8;
+}
+@media (max-width: 740px) {
+  .dk-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dk-filters input {
+    grid-column: 1/-1;
+  }
+  .dk-filters select {
+    padding-inline: 4px;
+  }
+  .dk header,
+  .dk-tray,
+  .dk-list {
+    padding-inline: 10px;
+  }
+  .dk-tray {
+    justify-content: center;
+  }
+  .dk-tabs {
+    width: 100%;
+    gap: 4px;
+  }
+  .dk-tabs button {
+    flex: 1 0 auto;
+    padding-inline: 4px;
+  }
+  .dk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .dk-info {
+    padding: 8px;
+  }
+  .dk-tile h3 {
+    font-size: 16px;
+  }
+  .dk-tile small,
+  .dk-tile strong {
+    font-size: 12px;
+  }
+  .dk-tile strong {
+    white-space: normal;
+  }
+  .dk-tile button {
+    margin-inline: 6px;
+    padding-inline: 2px;
+  }
+  .dk header button,
+  .dk-pages button {
+    padding-inline: 8px;
+  }
+  .dk h1 span {
+    display: block;
+  }
+}
+@media (max-height: 530px) {
+  .dk header,
+  .dk-tray {
+    padding-block: 4px;
+  }
+  .dk-counts {
+    display: none;
+  }
+}
+.dk h1,
+.dk-choice > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dk header button,
+.dk-choice button {
+  flex-shrink: 0;
+}

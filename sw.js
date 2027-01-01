@@ -1,42 +1,63 @@
-const CACHE = "agentic-arena-duel-v2";
-const PRECACHE = [
+const CACHE = "agentic-arena-journey-1";
+const files = [
   "/",
+  "/index.html",
   "/play.js",
   "/play.css",
-  "/favicon.svg",
+  "/runtime.js",
+  "/home.css",
+  "/board.js",
+  "/board.css",
+  "/decks.js",
+  "/decks.css",
+  "/journey.js",
+  "/engine.js",
+  "/sound.js",
+  "/overseers.webp",
+  "/portraits.js",
+  "/assets/card-art-engine.js",
+  "/assets/card-illustration-core.js",
+  "/sovereign.webp",
+  "/table.jpg",
+  "/card-back.jpg",
+  "/manifest.webmanifest",
   "/icon-180.png",
   "/icon-192.png",
   "/icon-512.png",
-  "/card-back.jpg",
-  "/table.jpg",
-  "/manifest.webmanifest",
+  "/favicon.svg",
   "/data/card-art-catalog.json",
 ];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
-});
-
-self.addEventListener("activate", (event) => {
+self.addEventListener("install", (event) =>
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
-  );
-});
-
+    caches
+      .open(CACHE)
+      .then((cache) =>
+        cache.addAll(
+          files.map((path) => new Request(path, { cache: "reload" })),
+        ),
+      )
+      .then(() => self.skipWaiting()),
+  ),
+);
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys())
+        if (name !== CACHE && /^agentic-arena-(duel|journey)-/.test(name))
+          await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  ),
+);
 self.addEventListener("fetch", (event) => {
-  const request = event.request;
-  if (request.method !== "GET") return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  const { request } = event,
+    url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const path = request.mode === "navigate" ? "/" : url.pathname;
+  if (!files.includes(path)) return;
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => undefined);
-        }
-        return response;
-      })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
+    caches
+      .open(CACHE)
+      .then(async (cache) => (await cache.match(path)) || fetch(request)),
   );
 });
