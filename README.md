@@ -1,29 +1,23 @@
 # Agentic Arena
 
-Agentic Arena is a tactical strategy card-battler based on Collective AI Inc's 20-division, 1,200-card universe.
+A single-player tactical card battler for touch and desktop. Pick a division, choose **Fight ATLAS**, then tap a highlighted card. **Hint** explains a legal play and lets you take it. **Menu** pauses the duel, shows both powers and lets you save and exit.
 
-The site is a playable classic duel: 8,000 Life Points, a 40-card deck, Draw through End phases, one Normal Summon, tributes at Level 5 and Level 7, Attack versus Defense math, Spells, and Traps that chain. Card names, factions, and illustrations stay the original Collective AI catalog. Nothing here copies another game's cards.
+## Ways to play
 
-It is a progressive web app. After the first visit, install it from the browser (Add to Home Screen on iPhone, Install app on Android) and it opens full screen, including offline.
+- **Campaign** follows four chapters through twenty rival arenas. Win to advance. Finish with 4,000 or more LP and win by turn 12 to earn both bonus stars. Replay any cleared stage to improve your best score.
+- **Free duel** lets you select a rival, including a mirror match, and play on Measured or Fierce.
+- **Daily challenge** gives everyone the same starting divisions and deal for each UTC day. It uses the starter deck.
+- **Edit deck** swaps cards from the illustrated 1,200-card catalog. Each division keeps its own custom deck. Keep 40 distinct cards, 20 or more home cards, at least 12 low-level monsters and at most one Ultimate.
 
-## Local preview
+Reduce the opposing 8,000 LP to zero or force a draw from an empty deck. Summon or set one monster per turn. Level 5–6 requires one tribute and Level 7+ requires two. Use spells during main phases and set traps before the rival acts. Attack after the summoning turn. A stronger attack destroys a defender but deals no overflow damage against Defense.
 
-Serve the repository root with any static web server, for example:
+## Run
 
-```bash
-npx serve .
-```
+Serve the repository root with `python3 -m http.server 8000` and open http://localhost:8000. No client build or runtime dependencies are needed. The PWA installs on HTTPS or localhost. Allow the first online visit to finish caching before going offline. Each browser stores the three mode saves, decks, settings, stars and last twenty results under `arena-journey-v1`. Clearing site data erases this progress. The original record and pace migrate on first use.
 
-## Deployment
+## Source and checks
 
-The application is configured for Vercel through `vercel.json` and remains offline-first at runtime. `play.js` is the duel client. The production card bundle in `assets/` stays in the tree so the catalog extractor and the illustration audit can still verify all 1,200 cards.
-
-## Card artwork integrity
-
-The card renderer derives a complete vector illustration from each card's canonical ID, title, type, division, faction, and role. Run the exhaustive integrity gate with:
-
-```bash
-npm test
-```
-
-The gate fails on catalog drift, duplicate IDs, seed collisions, duplicate SVG output, duplicate visible geometry, missing name-derived insignia, or missing semantic title motifs.
+- `engine.js` contains the reducer, legality checks, division powers, starter construction and AI. `journey.js` owns campaign order, daily pairing and scoring. `play.js` connects these to the board, decks and storage. `runtime.js` retains the bundled React runtime and license notices from the original client.
+- Run `npm test` on Node 22+ to extract the original catalog, audit illustrations, simulate campaign progression and exercise both difficulties across every ordered division matchup. Automated self-play tests termination and rules. It cannot measure human difficulty.
+- For touch and offline regression tests, install Python Playwright, run `python -m playwright install chromium`, then run `python tests/browser.py`. Set CHROMIUM to use a local executable. The test uses the on-screen hint controls and accelerates the CPU delays.
+- Keep the precache list in `sw.js` synchronized with new runtime assets and change the cache version when shipping updates.
