@@ -1,4 +1,4 @@
-const CACHE = "agentic-arena-journey-1";
+const CACHE = "agentic-arena-journey-2";
 const files = [
   "/",
   "/index.html",

@@ -21,3 +21,11 @@ Serve the repository root with `python3 -m http.server 8000` and open http://loc
 - Run `npm test` on Node 22+ to extract the original catalog, audit illustrations, simulate campaign progression and exercise both difficulties across every ordered division matchup. Automated self-play tests termination and rules. It cannot measure human difficulty.
 - For touch and offline regression tests, install Python Playwright, run `python -m playwright install chromium`, then run `python tests/browser.py`. Set CHROMIUM to use a local executable. The test uses the on-screen hint controls and accelerates the CPU delays.
 - Keep the precache list in `sw.js` synchronized with new runtime assets and change the cache version when shipping updates.
+
+### Campaign balance
+
+Campaign rivals use training, measured, fierce and elite decks across the four chapters. Hints use the same decision policy throughout. Your best **single** victory sets each stage’s stars.
+
+- `npm test` replays [400 recorded victories](docs/mastery.csv) through the game engine and verifies 60 stars on each division’s separate profile.
+- `npm run test:balance` runs the full seeded campaign, custom deck and Fierce round robin. See the [balance report](docs/balance.md) for results, limits and screenshots.
+- After intentional rules or deck changes, run `npm run test:balance -- --write` to regenerate the replay seeds, inspect the differences and rerun `npm test`.

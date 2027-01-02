@@ -1,7 +1,7 @@
 import { portrait } from "./portraits.js";
 import { ce as React, by } from "./runtime.js";
-import { B1, Do, Hu, dn, zl, P1, powers } from "./engine.js";
-import { Decks, validDeck } from "./decks.js";
+import { Do, dn, zl, P1, powers } from "./engine.js";
+import { Decks } from "./decks.js";
 import { ry as Board } from "./board.js";
 import { dy as unlock, my as effect } from "./sound.js";
 import {
@@ -11,6 +11,8 @@ import {
   daily,
   campaign,
   settle,
+  deal,
+  mastery,
 } from "./journey.js";
 
 const {
@@ -149,32 +151,14 @@ function App({ catalog }) {
   }, [game?.fx?.id, match?.seed]);
   function enter(config) {
     setPaused(false);
-    const { division, rival, level, mode } = config;
-    const you = divisions[division],
-      foe = divisions[rival];
+    const { division, mode } = config;
     const deck = profile.decks[division];
     const match = {
       ...config,
       seed: config.seed ?? Math.floor(Math.random() * 2147483646) + 1,
       first: config.first ?? (Math.random() < 0.5 ? "you" : "rival"),
     };
-    const game = B1({
-      catalog,
-      yourDivision: division,
-      rivalDivision: rival,
-      yourName: you.faction,
-      rivalName: foe.faction,
-      yourFaction: you.faction,
-      rivalFaction: foe.faction,
-      seed: match.seed,
-      first: match.first,
-      aiLevel: level,
-      yourDeck:
-        mode !== "daily" && validDeck(catalog, division, deck)
-          ? deck
-          : Hu(catalog, division, 1),
-    });
-    Object.assign(game, { yourDivision: division, rivalDivision: rival });
+    const game = deal(catalog, match, deck);
     const session = { match, game };
     update({ lastMode: mode, saves: { ...profile.saves, [mode]: session } });
     close();
@@ -222,9 +206,7 @@ function App({ catalog }) {
             ? "Stage " +
               (match.stage + 1) +
               " · " +
-              (1 +
-                Number(game.players.you.lp >= 4000) +
-                Number(game.turnNumber <= 12)) +
+              mastery(game) +
               " / 3 stars"
             : "",
         record: profile,
@@ -485,7 +467,13 @@ function App({ catalog }) {
             : h(
                 "span",
                 null,
-                config().level === 1 ? "Measured rival" : "Fierce rival",
+                config().rivalTier === "training"
+                  ? "Training rival"
+                  : config().rivalTier === "elite"
+                    ? "Elite rival"
+                    : config().level === 1
+                      ? "Measured rival"
+                      : "Fierce rival",
               ),
         ),
       ),
