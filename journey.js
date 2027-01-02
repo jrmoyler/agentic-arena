@@ -1,3 +1,5 @@
+import { B1, Do, Hu, validDeck, competitiveDeck } from "./engine.js";
+
 // Order is independent of catalog order. AXIS holds the final gate.
 export const route = [
   3, 4, 5, 9, 2, 6, 7, 8, 12, 10, 11, 13, 14, 18, 15, 16, 17, 19, 20, 1,
@@ -49,19 +51,58 @@ export function campaign(stage, division) {
     stage,
     division,
     rival: route[stage],
+    rivalTier: ["training", "measured", "standard", "elite"][
+      Math.floor(stage / 5)
+    ],
     level: stage < 10 ? 1 : 2,
   };
 }
+// The client and simulations must deal exactly the same decks.
+export function deal(catalog, match, deck) {
+  const { division, rival, mode, seed, first, level } = match;
+  const divisions = Do(catalog);
+  const you = divisions[division - 1].faction;
+  const foe = divisions[rival - 1].faction;
+  const competitive = mode === "duel" && level === 3;
+  const game = B1({
+    catalog,
+    seed,
+    first,
+    yourDivision: division,
+    rivalDivision: rival,
+    yourName: you,
+    yourFaction: you,
+    rivalName: foe,
+    rivalFaction: foe,
+    aiLevel: competitive ? 2 : level,
+    rivalDeck: competitive ? competitiveDeck(catalog, rival) : undefined,
+    rivalTier:
+      mode === "campaign"
+        ? campaign(match.stage, division).rivalTier
+        : undefined,
+    yourDeck: competitive
+      ? (deck ?? competitiveDeck(catalog, division))
+      : mode !== "daily" && validDeck(catalog, division, deck)
+        ? deck
+        : Hu(catalog, division, 1),
+  });
+  return Object.assign(game, { yourDivision: division, rivalDivision: rival });
+}
+
+export function mastery(game) {
+  if (game.winner !== "you") return 0;
+  return (
+    1 + Number(game.players.you.lp >= 4000) + Number(game.turnNumber <= 12)
+  );
+}
+
 export function settle(profile, match, game) {
   const win = game.winner === "you";
   const saves = { ...profile.saves };
   delete saves[match.mode];
   const stars = { ...profile.stars };
   if (win && match.mode === "campaign") {
-    stars[match.stage] = Math.max(
-      stars[match.stage] || 0,
-      1 + Number(game.players.you.lp >= 4000) + Number(game.turnNumber <= 12),
-    );
+    stars[match.stage] = Math.max(stars[match.stage] || 0, mastery(game));
   }
   const entry = {
     ...match,

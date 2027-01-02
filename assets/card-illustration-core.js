@@ -1,3 +1,4 @@
+import { plates } from "../plates.js";
 const PALETTES = [
   ["#41e6d0", "#188cff", "#07182a"], ["#e0b95b", "#6f8cff", "#171126"],
   ["#ffb86b", "#a56bff", "#21112a"], ["#ff4fa3", "#7d5cff", "#220d22"],
@@ -217,7 +218,32 @@ function signatureGeometry(seed, primary, secondary) {
   }).join("");
 }
 
+
+const paintings = new Map();
+
+export function preparePaintings(catalog) {
+  paintings.clear();
+  for (const [sheet, cells] of Object.entries(plates)) {
+    if (cells.length !== 20) throw Error("Incomplete plate " + sheet);
+    cells.forEach((id, cell) => {
+      if (paintings.has(id)) throw Error("Duplicate painting " + id);
+      paintings.set(id, { sheet, cell });
+    });
+  }
+  for (const { id } of catalog)
+    if (!paintings.has(id)) throw Error("Missing painting " + id);
+}
+
+function paintedCard(id, { sheet, cell }) {
+  const style = "--col:" + cell % 5 + ";--row:" + Math.floor(cell / 5)
+    + ";--painting:url(/" + sheet + ".webp)";
+  return '<span class="aa-paint" data-sheet="' + sheet + '" data-cell="' + cell
+    + '" data-art-id="' + escapeXml(id) + '" style="' + style + '"></span>';
+}
+
 export function renderCardIllustration(card) {
+  const id = card.cardId || card.id;
+  if (paintings.has(id)) return paintedCard(id, paintings.get(id));
   const title = String(card.title || card.name || "Unknown Card");
   const signature = `${card.cardId || card.id}|${title}|${card.type}|${card.division}|${card.role}`;
   const seed = hashString(signature);

@@ -13,15 +13,18 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="modulepreload" href="/plates.js" />
     <link rel="modulepreload" href="/assets/card-illustration-core.js" />
     <link rel="stylesheet" href="/play.css" />
     <link rel="stylesheet" href="/home.css" />
     <link rel="stylesheet" href="/board.css" />
     <script type="module" src="/assets/card-art-engine.js"></script>
     <link rel="stylesheet" href="/decks.css" />
+    <link rel="stylesheet" href="/art.css" />
+    <link rel="stylesheet" href="/frames.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" data-renderer="painted"></div>
     <script type="module" src="/play.js"></script>
   </body>
 </html>

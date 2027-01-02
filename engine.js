@@ -82,6 +82,88 @@ export function validDeck(catalog, division, ids) {
   );
 }
 
+// Constructed is opt-in. Existing campaign decks and game snapshots retain their rules.
+export function competitiveIssue(catalog, division, ids) {
+  if (!validDeck(catalog, division, ids)) return "Choose a legal 40-card deck.";
+  const selected = new Set(ids);
+  const counts = new Map();
+  for (const raw of catalog) {
+    if (!selected.has(raw.id)) continue;
+    const card = duelCard(raw);
+    if (card.kind === "monster") continue;
+    const copies = (counts.get(card.effect) ?? 0) + 1;
+    if (copies > 3)
+      return (
+        "Limit 3 of the same Spell or Trap effect. Check " + card.name + "."
+      );
+    counts.set(card.effect, copies);
+  }
+  return "";
+}
+
+// Each division has one public, deterministic list, used identically on both sides.
+// Prefer home support. Rotating the guest pool keeps ties from always selecting
+// the same division's art without looking at the opponent or the match seed.
+export function competitiveDeck(catalog, division) {
+  const pool = catalog.map(duelCard);
+  const home = (c) => c.division === division;
+  const offset = Math.floor((pool.length * (division - 1)) / 20);
+  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
+  const support = rotated
+    .filter((c) => !c.level)
+    .sort((a, b) => Number(home(b)) - Number(home(a)));
+  const cards = [];
+  function select(effect, copies) {
+    cards.push(...support.filter((c) => c.effect === effect).slice(0, copies));
+  }
+  select("wipe", 1);
+  select("field", 1);
+  for (const effect of ["draw2", "mirror", "hole", "smite"]) select(effect, 3);
+  // The two defensive divisions trade flex slots for field recovery and tempo.
+  const defensive = [10, 16].includes(division);
+  select("recover", defensive ? 3 : 2);
+  select("negateSpell", 2);
+  select("bounce", defensive ? 3 : 2);
+  select("equip", 2);
+  const themes = [
+    ["pump", "bolt"],
+    ["draw1", "mission"],
+    ["negateAttack", "barrier"],
+    ["draw1", "pump"],
+    ["bolt", "negateAttack"],
+  ];
+  const preferences = {
+    11: ["negateAttack", "draw1"],
+    19: ["healSpell", "barrier"],
+    5: ["mission", "barrier"],
+  };
+  if (!defensive)
+    for (const effect of preferences[division] ??
+      themes[(division - 1) % themes.length])
+      select(effect, 1);
+  const monsters = rotated
+    .filter((c) => c.level > 0 && c.level <= 4)
+    .sort((a, b) => b.atk - a.atk);
+  // Reduce guest ATK density for divisions with strong inherent combat bonuses.
+  const need = Math.max(
+    { 3: 11, 5: 12, 7: 11, 8: 10, 19: 14 }[division] ?? 6,
+    20 - cards.filter(home).length,
+  );
+  const tributes = { 3: 1, 4: 1, 5: 1, 7: 1, 8: 2, 19: 2 }[division] ?? 0;
+  cards.push(
+    ...rotated
+      .filter((c) => home(c) && c.level > 4)
+      .sort((a, b) => b.atk - a.atk)
+      .slice(0, tributes),
+  );
+  cards.push(...monsters.filter(home).slice(0, need - tributes));
+  cards.push(...monsters.filter((c) => !home(c)).slice(0, 40 - cards.length));
+  return shuffle(
+    cards.map((c) => c.id),
+    division * 97,
+  ).items;
+}
+
 function shuffledDeck(ids, defs, seed) {
   const deck = shuffle(ids, seed);
   // Guarantee a playable opener without adding or copying any cards.
@@ -430,7 +512,72 @@ function divisionList(e) {
   }
   return t;
 }
-function starterDeck(e, t, n) {
+function tuneStarter(division, basics, spells, tier) {
+  function trade(pool, a, b) {
+    const i = pool.indexOf(a),
+      j = pool.indexOf(b);
+    pool[i] = b;
+    pool[j] = a;
+  }
+  // Keep the original slots and shuffle. Trade within the same card pool only.
+  const swaps = {
+    1: [1, ["smite"]],
+    2: [-2, ["pump"]],
+    3: [-1, []],
+    4: [1, ["bounce", "recover"]],
+    5: [-1, []],
+    6: [3, ["smite", "equip", "bounce"]],
+    9: [1, []],
+    10: [3, ["draw2", "equip"]],
+    11: [1, ["draw2"]],
+    14: [-1, []],
+    15: [2, ["smite", "recover"]],
+    16: [3, ["draw2", "equip", "bounce"]],
+    17: [-1, []],
+    18: [1, ["smite"]],
+    19: [-3, ["healSpell", "bolt"]],
+  };
+  // Positive counts raise low-level ATK, negative counts trim it. Eon's
+  // elite deck keeps one more heavy hitter than its regular starter.
+  const [count, effects] =
+    tier === "elite" && division === 19
+      ? [-2, ["healSpell"]]
+      : (swaps[division] ?? [0, []]);
+  const order = (a, b) => Math.sign(count) * (a.duel.atk - b.duel.atk);
+  const outgoing = basics.slice(0, 14).sort(order);
+  const incoming = basics.slice(14).sort(order).reverse();
+  for (let i = 0; i < Math.abs(count); i++) {
+    if (order(outgoing[i], incoming[i]) < 0)
+      trade(basics, outgoing[i], incoming[i]);
+  }
+  const replace =
+    count < 0
+      ? ["recover", "smite", "draw2"]
+      : ["healSpell", "bolt", "pump", "draw1"];
+  for (const effect of effects) {
+    const add = spells.slice(8).find((c) => c.duel.effect === effect);
+    const drop = replace
+      .map((e) => spells.slice(0, 8).find((c) => c.duel.effect === e))
+      .find(Boolean);
+    if (add && drop) trade(spells, drop, add);
+  }
+  if (
+    tier === "training" ||
+    (tier === "measured" && ![6, 10].includes(division)) ||
+    (tier === "elite" && division !== 19)
+  ) {
+    const sign = tier === "elite" ? -1 : 1;
+    const rank = (c) =>
+      ["recover", "smite", "draw2", "equip", "bounce"].includes(c.duel.effect)
+        ? 1
+        : 0;
+    // APEX retains its normal front line even with training spells.
+    if (tier !== "measured" && division !== 9)
+      basics.sort((a, b) => sign * (a.duel.atk - b.duel.atk));
+    spells.sort((a, b) => sign * (rank(a) - rank(b)));
+  }
+}
+function starterDeck(e, t, n, tier) {
   let l = e.map((d) => ({ raw: d, duel: duelCard(d) })),
     a = l.filter((d) => d.raw.division === t),
     u = a.filter((d) => d.duel.kind === "monster"),
@@ -451,15 +598,43 @@ function starterDeck(e, t, n) {
     x = l.find(
       (d) => d.duel.effect === "synergy" && d.duel.attributes.includes(E),
     ),
-    p = (d, S, N) => d.slice(N, N + S),
-    s = [
-      ...p(i, 14, 0).map((d) => d.duel.id),
-      ...p(o, 4, 0).map((d) => d.duel.id),
-      ...p(c, 2, 0).map((d) => d.duel.id),
-      ...p(f, 8, 0).map((d) => d.duel.id),
-      ...p(r, 5, 0).map((d) => d.duel.id),
-      ...p(g, 3, (n + t) % 8).map((d) => d.duel.id),
-    ];
+    p = (d, S, N) => d.slice(N, N + S);
+  tuneStarter(t, i, f, tier);
+  // Reinforce defensive rosters and the final gate with legal guest monsters.
+  const guests =
+    t === 16 ? 2 : t === 6 ? 1 : t === 1 && tier === "elite" ? 3 : 0;
+  if (guests) {
+    const allies = l.filter(
+      ({ duel }) =>
+        duel.division !== t &&
+        duel.kind === "monster" &&
+        duel.level <= 4 &&
+        duel.atk >= 2300,
+    );
+    const bench = i.slice(0, 14).sort((a, b) => a.duel.atk - b.duel.atk);
+    for (let j = 0; j < guests; j++) i[i.indexOf(bench[j])] = allies[j];
+  }
+  if (tier === "elite" && t === 1) {
+    // AXIS guards the last gate with guest counter-traps.
+    r.splice(
+      3,
+      2,
+      ...l
+        .filter(
+          ({ duel }) =>
+            duel.division && duel.division !== t && duel.effect === "mirror",
+        )
+        .slice(0, 2),
+    );
+  }
+  const s = [
+    ...p(i, 14, 0).map((d) => d.duel.id),
+    ...p(o, 4, 0).map((d) => d.duel.id),
+    ...p(c, 2, 0).map((d) => d.duel.id),
+    ...p(f, 8, 0).map((d) => d.duel.id),
+    ...p(r, 5, 0).map((d) => d.duel.id),
+    ...p(g, 3, (n + t) % 8).map((d) => d.duel.id),
+  ];
   (m && s.push(m.duel.id),
     y && s.push(y.duel.id),
     b && s.push(b.duel.id),
@@ -522,11 +697,27 @@ function makePlayer(e, t, n, l) {
   };
 }
 function startDuel(e) {
-  if (e.yourDeck != null && !validDeck(e.catalog, e.yourDivision, e.yourDeck))
+  if (e.rivalDeck != null) {
+    const rivalIssue = competitiveIssue(
+      e.catalog,
+      e.rivalDivision,
+      e.rivalDeck,
+    );
+    const playerIssue = competitiveIssue(e.catalog, e.yourDivision, e.yourDeck);
+    if (rivalIssue)
+      throw new Error("Invalid competitive rival deck. " + rivalIssue);
+    if (playerIssue)
+      throw new Error("Invalid competitive player deck. " + playerIssue);
+  } else if (
+    e.yourDeck != null &&
+    !validDeck(e.catalog, e.yourDivision, e.yourDeck)
+  )
     throw new Error("Invalid custom deck");
   // Deck membership is independent, even in mirror matches.
   let t = e.yourDeck ?? starterDeck(e.catalog, e.yourDivision, e.seed),
-    l = starterDeck(e.catalog, e.rivalDivision, e.seed + 101);
+    l =
+      e.rivalDeck ??
+      starterDeck(e.catalog, e.rivalDivision, e.seed + 101, e.rivalTier);
   let u = {};
   for (let r of [...t, ...l]) {
     let g = e.catalog.find((m) => m.id === r);
@@ -555,6 +746,7 @@ function startDuel(e) {
       winner: null,
       winReason: "",
       aiLevel: e.aiLevel,
+      ...(e.rivalDeck ? { competitive: true } : {}),
       lastAction: "deal",
     };
   for (let r of ["you", "rival"])
@@ -2187,7 +2379,11 @@ function planSummon(game, side) {
         (u.effect === "flipDestroy" || u.effect === "flipDraw") &&
         game.players[opponent(side)].monsters.some(Boolean)
           ? "set"
-          : "atk",
+          : game.competitive &&
+              [10, 16].includes(game.players[t].division) &&
+              u.def > u.atk
+            ? "def"
+            : "atk",
       E = { type: "normalSummon", handIndex: l, mode: b, tributes: m, zone: g },
       x =
         (b === "set" ? 1400 : u.atk) -
@@ -2478,6 +2674,8 @@ function planMain(game, side) {
 
 function chooseAction(game, side = "rival") {
   if (activeSide(game) !== side || game.winner) return null;
+  // Hint quality stays constant when the rival difficulty changes.
+  if (side === "you" && game.aiLevel === 1) game = { ...game, aiLevel: 2 };
   switch (game.pending?.kind) {
     case "response":
       return planResponse(game, side);

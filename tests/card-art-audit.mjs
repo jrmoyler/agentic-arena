@@ -57,3 +57,38 @@ const report = {
 };
 
 console.log(JSON.stringify(report, null, 2));
+
+// Production uses square paintings from a fixed manifest. Check the source
+// coordinates, not the markup or seed, which can differ for identical images.
+const { preparePaintings } = await import("../assets/card-illustration-core.js");
+preparePaintings([...catalog].reverse());
+const artwork = new Map();
+const cache = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+const sheets = new Set();
+for (const card of catalog) {
+  const markup = renderCardIllustration(card);
+  const [, sheet, cell] = /data-sheet="([a-z0-9/]+)" data-cell="(\d+)"/.exec(markup) || [];
+  assert.ok(sheet && +cell >= 0 && +cell < 20, card.id);
+  const address = sheet + ":" + cell;
+  assert.ok(!artwork.has(address), "Repeated painting for " + card.id + " and " + artwork.get(address));
+  artwork.set(address, card.id);
+  assert.ok(markup.includes('data-art-id="' + card.id + '"'));
+  assert.ok(markup.includes('--col:' + cell % 5 + ';--row:' + Math.floor(cell / 5) + ';--painting:url(/' + sheet + '.webp)'));
+  sheets.add(sheet);
+}
+assert.equal(artwork.size, 1200);
+assert.equal(sheets.size, 60);
+const hashes = new Set();
+for (const sheet of sheets) {
+  const file = sheet + ".webp";
+  const bytes = await readFile(new URL("../" + file, import.meta.url));
+  assert.equal(bytes.toString("ascii", 8, 12), "WEBP", file);
+  hashes.add(digest(bytes));
+  assert.ok(cache.includes('"/' + file + '"'), file);
+}
+assert.equal(hashes.size, 60);
+for (const file of ["plates.js", "art.css", "frames.css"]) {
+  assert.ok(cache.includes('"/' + file + '"'), file);
+  assert.ok(index.includes('"/' + file + '"'), file);
+}
+console.log("1,200 distinct painted cells on 60 offline sheets passed.");

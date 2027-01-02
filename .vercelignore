@@ -2,3 +2,4 @@ project_sources
 generated_images
 node_modules
 *.log
+ios/

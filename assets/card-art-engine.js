@@ -131,6 +131,9 @@ function bootstrap() {
   const root = document.getElementById("root");
   if (!root) return;
   document.documentElement.classList.add("aa-art-engine-active");
+  // React owns these faces directly. Legacy DOM decoration would rescan
+  // every hand, dialog and button on every action without finding any cards.
+  if (root.dataset.renderer === "painted") return;
   let refreshFrame = 0;
   const scheduleRefresh = () => {
     window.cancelAnimationFrame(refreshFrame);
@@ -159,6 +162,19 @@ window.AgenticArenaArt = {
   observer: null,
   scheduleRefresh: null,
   audit() {
+    if (document.getElementById("root")?.dataset.renderer === "painted") {
+      const faces = document.querySelectorAll(".dk-tile, .duel .face");
+      const ids = [...faces].map(face => face.querySelector("[data-art-id]")?.dataset.artId).filter(Boolean);
+      const distinct = new Set(ids).size;
+      return {
+        catalogSize: EXPECTED_CARD_COUNT,
+        visibleCards: faces.length,
+        illustratedCards: ids.length,
+        distinctVisibleArtIds: distinct,
+        coverage: faces.length ? ids.length / faces.length : 1,
+        uniqueVisibleCoverage: ids.length ? distinct / ids.length : 1,
+      };
+    }
     const cards = [...document.querySelectorAll(".game-card")];
     const ready = cards.filter((card) => card.querySelector('.card-art[data-art-ready="true"]'));
     const illustrated = ready.filter((card) => card.querySelector(".aa-card-illustration[data-art-id]"));
