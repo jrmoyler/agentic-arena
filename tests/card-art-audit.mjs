@@ -58,34 +58,37 @@ const report = {
 
 console.log(JSON.stringify(report, null, 2));
 
-// Also exercise the live painted faces. Every division gets 30 distinct
-// specialist portraits, and each non-monster effect has a consistent visual cue.
+// Production uses square paintings from a fixed manifest. Check the source
+// coordinates, not the markup or seed, which can differ for identical images.
 const { preparePaintings } = await import("../assets/card-illustration-core.js");
-const { Ma } = await import("../engine.js");
-preparePaintings(catalog, Ma);
-const live = new Set();
-const faces = new Map();
+preparePaintings([...catalog].reverse());
+const artwork = new Map();
+const cache = await readFile(new URL("../sw.js", import.meta.url), "utf8");
 const sheets = new Set();
 for (const card of catalog) {
   const markup = renderCardIllustration(card);
-  const [, sheet, cell] = /data-sheet="([a-z]+)" data-cell="(\d+)"/.exec(markup) || [];
+  const [, sheet, cell] = /data-sheet="([a-z0-9/]+)" data-cell="(\d+)"/.exec(markup) || [];
   assert.ok(sheet && +cell >= 0 && +cell < 20, card.id);
+  const address = sheet + ":" + cell;
+  assert.ok(!artwork.has(address), "Repeated painting for " + card.id + " and " + artwork.get(address));
+  artwork.set(address, card.id);
   assert.ok(markup.includes('data-art-id="' + card.id + '"'));
-  live.add(digest(markup));
+  assert.ok(markup.includes('--col:' + cell % 5 + ';--row:' + Math.floor(cell / 5) + ';--painting:url(/' + sheet + '.webp)'));
   sheets.add(sheet);
-  if (card.type === "Specialist Agent") {
-    if (!faces.has(card.division)) faces.set(card.division, new Set());
-    faces.get(card.division).add(sheet + cell);
-  }
 }
-assert.equal(live.size, 1200);
-assert.equal(faces.size, 20);
-for (const portraits of faces.values()) assert.equal(portraits.size, 30);
-const cache = await readFile(new URL("../sw.js", import.meta.url), "utf8");
-assert.equal(sheets.size, 5);
+assert.equal(artwork.size, 1200);
+assert.equal(sheets.size, 60);
+const hashes = new Set();
 for (const sheet of sheets) {
   const file = sheet + ".webp";
-  await access(new URL("../" + file, import.meta.url));
+  const bytes = await readFile(new URL("../" + file, import.meta.url));
+  assert.equal(bytes.toString("ascii", 8, 12), "WEBP", file);
+  hashes.add(digest(bytes));
   assert.ok(cache.includes('"/' + file + '"'), file);
 }
-console.log("1,200 painted card compositions and offline image references passed.");
+assert.equal(hashes.size, 60);
+for (const file of ["plates.js", "art.css", "frames.css"]) {
+  assert.ok(cache.includes('"/' + file + '"'), file);
+  assert.ok(index.includes('"/' + file + '"'), file);
+}
+console.log("1,200 distinct painted cells on 60 offline sheets passed.");

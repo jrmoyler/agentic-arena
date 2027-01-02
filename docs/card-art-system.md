@@ -1,35 +1,26 @@
-# 1,200-card illustration system
+# The Agentic Arena collection
 
-## Acceptance contract
+![Eight cards rendered with the full inspection component](collection.jpg)
 
-The artwork pipeline treats the production catalog as canonical and enforces:
+The preview uses the same React Face component as the game. Open **Starter deck · Edit** and select an illustration to read the card, move through the filtered collection, or compare a potential swap. **Test hand** uses the real opening deal with the unsaved deck.
 
-- exactly 1,200 card records;
-- 1,200 unique canonical IDs;
-- 1,200 unique rendered SVG illustrations;
-- 1,200 unique visible geometry fingerprints;
-- 1,200 title-derived insignias;
-- 1,200 semantic title matches;
-- all 20 faction environments and all eight card-type compositions;
-- zero dependency on the former 20-image faction atlas.
+| Card detail on a phone | A trap response in the campaign |
+| --- | --- |
+| ![Legendary specialist](card-detail.jpg) | ![Three face-up agents, two traps and a chain prompt](mastery-board.jpg) |
 
-## How a card becomes an illustration
+## Reading a card
 
-Each render combines five independent inputs:
+Enamel identifies the play class. A numbered seal marks monster level, the lower plate shows attack, tribute requirement and defense, and the stones indicate rarity. On the field, only the active attack or defense value remains. The full view keeps rules as live browser text. Epic and Legendary cards have a short foil reflection that honors reduced motion.
 
-1. **Title semantics** — keywords select two recognizable motifs from an 18-family vocabulary, including command, architecture, law, biology, education, finance, robotics, ecology, cognition, time, transit, defense, media, compute, energy, community, and objectives.
-2. **Canonical identity** — the full card ID and title seed unique signature geometry; any collision fails CI.
-3. **Faction environment** — each division supplies its own palette and environment silhouette.
-4. **Card type** — Specialists, Actions, Overseers, Missions, Ultimates, Arenas, Synergy Nodes, and Neutral Systems use different composition grammars.
-5. **Role** — Guardian, Architect, Analyst, Operator, Creator, Coordinator, Support, System, Reaction, and protocol roles alter the subject treatment.
+## Illustration sources
 
-Synergy Nodes resolve both concepts around the multiplication mark. Repeated names across factions remain visually distinct because faction and canonical ID are also illustration inputs.
+The catalog maps 1,200 IDs to 1,200 separate image cells. The 57 new WebP sheets contain 1,140 generated fantasy illustrations. Three existing sheets contribute 20 commanders, 20 arenas and 20 relics. The artwork interprets the divisions as fantasy factions. Related cards can share subjects and poses. No card needs a color shift or lettering to give it a separate image.
 
-## Visual direction
+Each array in [plates.js](../plates.js) is a sheet in reading order. Each cell is roughly 280 pixels square. The painting assigned to a card stays fixed across saves, deck edits and catalog reordering. The game downloads about 40 MiB on first offline installation. The legacy vector renderer is used by the older contact-sheet script, separate from the live images.
 
-The existing etched black-metal card frame, dark navy field, restrained gold trim, faction color, foil response, particles, and cinematic upper-half hierarchy are preserved. The former shared raster crops are replaced by detailed tactical-vector scenes so every card can remain name-aware, deterministic, lightweight, offline-capable, and independently auditable.
+## Checks
 
-## Verification
-
-`npm test` re-extracts the canonical catalog from the shipped application bundle and executes the full illustration audit. `scripts/render-art-contact-sheet.mjs` creates a representative visual sheet from the same production renderer for design review.
-
+- The Node audit rejects ID collisions, duplicate image coordinates, missing files and duplicate sheet content.
+- The Chromium frame test mounts all 1,200 cards at four sizes, reloads offline, checks the image boundaries and compares fingerprints of the unlabelled interior crops. One original relic row ends at pixel 811 and has a matching crop correction.
+- The browser sweep visits all 50 catalog pages at 320 × 568. It exercises navigation, comparisons, swaps, undo, saves and offline play.
+- [Mobile duel evidence](competitive.md) covers automated matches on emulated screens. Different pixels do not establish that every picture is a good interpretation of its card name.

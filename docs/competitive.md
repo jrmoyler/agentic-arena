@@ -21,11 +21,11 @@ Each sample plays all 400 ordered pairs on four seeds in both starting orders. T
 
 ## Art and interaction
 
-The catalog now uses 40 specialist portraits, 20 venue paintings and a sheet of 20 effects and artifacts alongside the 20 original overseers. Base paintings recur across divisions. Within each division, the 30 specialists have distinct portraits. The original signature geometry, initials and division accents differentiate cards. The audit checks the live compositions and the original procedural illustrations. The service worker caches all four new sheets, about 2.1 MiB combined.
+The [card collection](card-art-system.md) now assigns 1,200 distinct paintings. On the table, select a legal attacker to preview visible damage or a trade. Hidden defenders stay concealed. Review a chain before choosing a trap, or inspect a card in the Graveyard.
 
-| Campaign map | Competitive editor |
+| Campaign map | Card inspection |
 | --- | --- |
-| ![Unlocked campus and remaining gates](campaign-map.jpg) | ![ZenFlow competitive deck](competitive-editor.jpg) |
+| ![Unlocked campus and remaining gates](campaign-map.jpg) | ![ZenFlow specialist](card-detail.jpg) |
 
 ## Touch checks
 
@@ -45,7 +45,7 @@ Run `CHROMIUM=/path/to/chromium python tests/mobile.py` from the repository root
 
 | Viewport | Frame interval p95 | Gaps over 50 ms | Click to second frame callback p95 | Longest task |
 | --- | ---: | ---: | ---: | ---: |
-| 390 × 844 campaign | 16.8 ms | 4 of 689 | 59.2 ms | 82 ms |
-| 768 × 1024 Competitive | 16.8 ms | 8 of 698 | 36.8 ms | 131 ms |
+| 390 × 844 campaign | 33.3 ms | 15 of 761 | 51.6 ms | 139 ms |
+| 768 × 1024 Competitive | 16.8 ms | 11 of 676 | 38.7 ms | 94 ms |
 
-The intervals come from requestAnimationFrame callbacks. Click measurements include two callbacks and do not measure hardware input latency. The longer gaps indicate occasional stalls. With screenshot capture and concurrent testing, the tablet p95 reached 49.9 ms. These are host-dependent browser samples. No physical Android, iPhone or iPad was connected.
+The intervals come from requestAnimationFrame callbacks. Click measurements include two callbacks and do not measure hardware input latency. The longer gaps indicate occasional stalls. With screenshot capture and concurrent testing, the tablet p95 reached 50 ms. These are host-dependent browser samples. No physical Android, iPhone or iPad was connected.

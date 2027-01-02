@@ -11,6 +11,7 @@ import {
   If as ignitions,
   Aa as availableResponses,
   Bu as availableAttacks,
+  wo as battleForecast,
   I1 as phaseName,
   El as openSpellZones,
   Go as canReposition,
@@ -112,51 +113,236 @@ const shortType = {
   field: "Field",
 };
 
-const Face = memo(function Face({ card, mode = "inhand", stats, position }) {
+const rank = { Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
+
+export const Face = memo(function Face({
+  card,
+  mode = "inhand",
+  stats,
+  position,
+}) {
   const defense = position === "defense";
+  const monster = card.kind === "monster";
+  const mini = mode === "mini";
+  const full = mode === "full";
+  const tributes = monster ? tributeCount(card.level) : 0;
+  const label = typeLabel(card);
+  const stat = (key) =>
+    h(
+      "span",
+      { className: "value", key },
+      h("span", {}, key.toUpperCase()),
+      stats?.[key] ?? card[key],
+    );
   return h(
     "span",
     {
-      className: "face " + mode,
+      className: "face etched " + mode,
       style: { "--tint": divisionColor(card.division) },
+      "data-kind": card.kind,
+      "data-grade": card.rarity,
     },
-    h("strong", {}, card.name),
-    h(Illustration, { card }),
-    mode === "full" &&
+    !mini &&
       h(
-        "small",
-        {},
-        card.attribute,
-        " · ",
-        typeLabel(card),
-        card.level ? " · Lv " + card.level : "",
+        "strong",
+        {
+          title: card.name,
+          className: card.name.length > 24 ? "long-name" : undefined,
+        },
+        card.name,
       ),
-    mode === "full" && h("p", {}, card.text),
-    card.kind === "monster"
-      ? mode === "mini"
-        ? h("b", {}, defense ? "DEF " + stats.def : "ATK " + stats.atk)
-        : h(
-            "b",
-            {},
-            stats?.atk ?? card.atk,
-            " / ",
-            stats?.def ?? card.def,
-            tributeCount(card.level) ? " •T" + tributeCount(card.level) : "",
-          )
+    h(
+      "span",
+      { className: "window" },
+      h(Illustration, { card }),
+      !mini &&
+        monster &&
+        h(
+          "span",
+          {
+            className: "seal",
+            title: "Level " + card.level,
+            "aria-label": "Level " + card.level,
+          },
+          card.level,
+        ),
+      !mini && h("span", { className: "cut", "aria-hidden": true }),
+      !mini &&
+        h(
+          "span",
+          { className: "stones", title: card.rarity, "aria-hidden": true },
+          Array.from({ length: rank[card.rarity] }, (_, i) =>
+            h("i", { key: i }),
+          ),
+        ),
+    ),
+    full &&
+      h(
+        "span",
+        { className: "rules" },
+        h(
+          "small",
+          {},
+          card.attribute,
+          " · ",
+          monster ? label : card.catalogType,
+          monster ? " · Lv " + card.level : "",
+        ),
+        h("p", {}, card.text),
+      ),
+    mini
+      ? h(
+          "b",
+          {},
+          monster
+            ? defense
+              ? "DEF " + stats.def
+              : "ATK " + stats.atk
+            : (shortType[card.kind] ?? label),
+        )
       : h(
           "b",
-          { title: typeLabel(card) },
-          mode === "full"
-            ? typeLabel(card)
-            : (shortType[card.kind] ?? typeLabel(card)),
+          { className: "plate" },
+          monster
+            ? [
+                stat("atk"),
+                tributes > 0 &&
+                  h(
+                    "span",
+                    {
+                      key: "tribute",
+                      className: "tributes",
+                      title: "Tributes required",
+                      "aria-label": "Tributes required: " + tributes,
+                    },
+                    full
+                      ? tributes + (tributes === 1 ? " tribute" : " tributes")
+                      : "T" + tributes,
+                  ),
+                stat("def"),
+              ]
+            : full
+              ? label
+              : (shortType[card.kind] ?? label),
         ),
+    full &&
+      h(
+        "span",
+        { className: "edition" },
+        card.rarity,
+        card.division ? " · DIV " : " · ",
+        card.division ? String(card.division).padStart(2, "0") : card.catalogType,
+      ),
   );
 });
 
-function Life({ player, fx, side }) {
+// Compare resolved board states. A single action may summon, trigger a power,
+// then change LP, overwriting the engine's last audiovisual cue.
+function useTableEffects(game) {
+  const mat = useRef(null);
+  const last = useRef(game);
+  React.useLayoutEffect(() => {
+    const before = last.current;
+    last.current = game;
+    const table = mat.current;
+    if (
+      before === game ||
+      !table.animate ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const zone = (side, kind, i) =>
+      table.querySelector(`.${side} [data-slot="${kind}${i}"]`);
+    for (const side of ["you", "rival"]) {
+      for (const kind of ["monster", "spell"]) {
+        const row = kind + "s";
+        game.players[side][row].forEach((piece, i) => {
+          const old = before.players[side][row][i];
+          if (
+            piece?.cardId === old?.cardId &&
+            piece?.faceDown === old?.faceDown
+          )
+            return;
+          const cell = zone(side, kind, i);
+          if (piece) {
+            cell.firstElementChild.animate(
+              [
+                {
+                  transform: "perspective(320px) rotateY(76deg) scale(.75)",
+                  opacity: 0.15,
+                },
+                {
+                  transform: "perspective(320px) rotateY(-5deg) scale(1.07)",
+                  offset: 0.7,
+                },
+                { transform: "none", opacity: 1 },
+              ],
+              { duration: 330, easing: "ease-out" },
+            );
+          } else {
+            cell.animate(
+              [
+                { filter: "brightness(3.5)", transform: "scale(.88)" },
+                { filter: "brightness(1)", transform: "none" },
+              ],
+              { duration: 300, easing: "ease-out" },
+            );
+          }
+        });
+      }
+    }
+    // In a resolved blow fx.side is the recipient of LP damage, which
+    // need not be the attacking side. Follow the actual source and target.
+    const { fx, pending, turn } = game;
+    if (before.pending?.attack || before.fx?.id === fx?.id) return;
+    const source = pending?.attack?.attackerZone ?? fx?.zone;
+    const target = pending?.attack?.target ?? fx?.target;
+    if (source == null || target == null) return;
+    const other = turn === "you" ? "rival" : "you";
+    const start = zone(turn, "monster", source);
+    const end =
+      target === "direct"
+        ? table.querySelector("." + other + " .stacks")
+        : zone(other, "monster", target);
+    if (!start || !end) return;
+    const bounds = table.getBoundingClientRect();
+    const a = start.getBoundingClientRect();
+    const b = end.getBoundingClientRect();
+    const x = a.x + a.width / 2,
+      y = a.y + a.height / 2;
+    const dx = b.x + b.width / 2 - x,
+      dy = b.y + b.height / 2 - y;
+    const line = table.querySelector(".strike");
+    Object.assign(line.style, {
+      left: x - bounds.x + "px",
+      top: y - bounds.y + "px",
+      width: Math.hypot(dx, dy) + "px",
+      rotate: Math.atan2(dy, dx) + "rad",
+      color: turn === "you" ? "var(--ice)" : "var(--danger)",
+    });
+    line.animate(
+      [
+        { transform: "scaleX(.06)", opacity: 0.5 },
+        { transform: "scaleX(1)", opacity: 1, offset: 0.37 },
+        { transform: "scaleX(1) scaleY(.1)", opacity: 0 },
+      ],
+      { duration: 420, easing: "ease-out" },
+    );
+  }, [game]);
+  return mat;
+}
+
+function Life({ player, side, turn }) {
+  const previous = useRef(player.lp);
+  const [change, notify] = useState(null);
+  React.useLayoutEffect(() => {
+    const amount = player.lp - previous.current;
+    previous.current = player.lp;
+    if (amount) notify((old) => ({ id: (old?.id ?? 0) + 1, amount }));
+  }, [player.lp]);
   return h(
     "div",
-    { className: "life " + side },
+    { className: "life " + side + (turn === side ? " has-turn" : "") },
     portrait(player.division),
     h(
       "div",
@@ -167,12 +353,15 @@ function Life({ player, fx, side }) {
     h("i", {
       style: { width: Math.max(0, Math.min(100, player.lp / 80)) + "%" },
     }),
-    fx?.side === side &&
-      ["damage", "heal"].includes(fx.kind) &&
+    change &&
       h(
         "em",
-        { key: fx.id, className: "pop" },
-        (fx.kind === "heal" ? "+" : "−") + fx.amount,
+        {
+          key: change.id,
+          className: "pop " + (change.amount > 0 ? "gain" : "loss"),
+          "aria-hidden": true,
+        },
+        (change.amount > 0 ? "+" : "−") + Math.abs(change.amount),
       ),
   );
 }
@@ -266,8 +455,28 @@ function DuelBoard({
     pending,
     winner,
     turnNumber,
-    fx,
+    turn,
   } = game;
+  const table = useTableEffects(game);
+  const [hover, preview] = useState(null);
+  function glance(unit, stats) {
+    if (!unit) return {};
+    const show = () => {
+      if (
+        matchMedia(
+          "(min-width: 801px) and (min-height: 551px) and (orientation: landscape), (min-width: 1025px) and (min-height: 551px)",
+        ).matches
+      )
+        preview({ unit, stats, seq: game.seq });
+    };
+    return {
+      onPointerEnter: (event) => event.pointerType === "mouse" && show(),
+      onPointerLeave: () => preview(null),
+      onFocus: (event) =>
+        event.currentTarget.matches(":focus-visible") && show(),
+      onBlur: () => preview(null),
+    };
+  }
   const [choice, select] = useState(null);
   const [panel, open] = useState(null);
   React.useLayoutEffect(() => {
@@ -289,6 +498,11 @@ function DuelBoard({
   const main = active && !pending && (phase === "main1" || phase === "main2");
   const battle = active && !pending && phase === "battle";
   const attacks = availableAttacks(game, "you");
+  const abilities = ignitions(game, "you");
+  const spellReady = you.spells.map((piece, zone) => {
+    const cast = main && piece && setSpell(game, zone);
+    return cast && (!cast.needs || cast.targets.length > 0);
+  });
   const advance =
     phase === "battle"
       ? "Main 2"
@@ -297,6 +511,8 @@ function DuelBoard({
         : "End turn";
   const handIndex = sel?.handIndex;
   const card = defs[sel?.id];
+  const focus =
+    hover?.seq === game.seq ? hover : { unit: card, stats: sel?.stats };
   const placing = sel?.mode;
   const needed = placing ? tributeCount(card.level) - sel.tributes.length : 0;
   const targets =
@@ -356,7 +572,15 @@ function DuelBoard({
     const info = handSpell(game, index);
     return (
       (unit.kind !== "field" && openSpellZones(game, "you").length > 0) ||
-      !!(info && (!info.needs || info.targets.length))
+      !!(
+        info &&
+        (!info.needs || info.targets.length) &&
+        !invalidReason(game, {
+          type: "activateSpell",
+          handIndex: index,
+          target: info.targets[0],
+        })
+      )
     );
   }
   function half(side) {
@@ -378,6 +602,14 @@ function DuelBoard({
         sel?.attack != null &&
         attacks.find((a) => a.zone === sel.attack && a.target === index);
       const ready = mine && monster && attacks.some((a) => a.zone === index);
+      const usable =
+        mine &&
+        main &&
+        !sel &&
+        !field &&
+        (monster
+          ? abilities.some((ability) => ability.zone === index)
+          : spellReady[index]);
       const tribute = mine && monster && sel?.tributes?.includes(index);
       const place =
         mine && monster && placing && (needed ? !!piece : !piece || tribute);
@@ -438,19 +670,34 @@ function DuelBoard({
             : unit
               ? typeLabel(unit)
               : "",
-          hot ? "Available target" : "",
+          hot
+            ? "Available target"
+            : ready
+              ? "Can attack"
+              : usable
+                ? "Can activate"
+                : "",
         ].join(" ");
+      const forecast = move && battleForecast(game, "you", sel.attack, index);
       const clash =
-        move &&
-        (/You take (\d+)/.exec(move.note)?.[1]
-          ? "Risk " + /You take (\d+)/.exec(move.note)[1]
-          : move.note.includes("Face-down")
-            ? "Hidden"
-            : move.note.includes("Both")
-              ? "Trade"
-              : move.note.includes("equals")
-                ? "Hold"
-                : "Break");
+        forecast &&
+        (hidden
+          ? "Hidden"
+          : forecast.amountTo === "you"
+            ? "Risk " + forecast.amount
+            : forecast.amountTo === "rival"
+              ? "Hit " + forecast.amount
+              : forecast.destroyAttacker
+                ? "Trade"
+                : forecast.destroyDefender
+                  ? "Break"
+                  : "Hold");
+      const incoming =
+        monster &&
+        pending?.attack &&
+        (pending.attack.attackerSide === side
+          ? pending.attack.attackerZone === index
+          : pending.attack.target === index);
       return button(
         field
           ? unit?.name || "Field"
@@ -468,8 +715,12 @@ function DuelBoard({
                   ? h("span", { className: "back" })
                   : h(
                       "span",
-                      { className: "slot" },
-                      hot ? "＋" : monster ? "M" : "S",
+                      { className: "slot", "aria-hidden": true },
+                      hot
+                        ? "＋"
+                        : h("i", { className: monster ? "blade" : "orbit" }),
+                      !hot &&
+                        h("small", {}, (monster ? "M" : "S") + (index + 1)),
                     ),
               (clash ||
                 tribute ||
@@ -477,7 +728,10 @@ function DuelBoard({
                 (monster && unit && piece.summonedTurn === turnNumber)) &&
                 h(
                   "em",
-                  { className: "marker" },
+                  {
+                    className:
+                      "marker" + (forecast?.amountTo === "you" ? " risky" : ""),
+                  },
                   clash ||
                     (tribute ? "Tribute" : piece.faceDown ? "Set" : "Wait"),
                 ),
@@ -486,11 +740,18 @@ function DuelBoard({
         [
           field ? "field" : "zone",
           hot ? "is-hot" : "",
-          ready ? "is-ready" : "",
+          (ready && !sel) || usable ? "is-ready" : "",
           selected ? "chosen" : "",
-          monster && fx?.zone === index && fx.side === side ? "impact" : "",
+          incoming ? "in-clash" : "",
         ].join(" "),
-        { key: label, title, "aria-label": title, disabled: !hot && !unit },
+        {
+          key: label,
+          title,
+          "aria-label": title,
+          "data-slot": kind + index,
+          disabled: !hot && !unit,
+          ...glance(unit, stats),
+        },
       );
     }
     const piles = h(
@@ -499,7 +760,10 @@ function DuelBoard({
       h(
         "span",
         {},
-        player.deck.length + " deck · " + player.hand.length + " hand",
+        h("b", {}, player.deck.length),
+        " deck  ",
+        h("b", {}, player.hand.length),
+        " hand",
       ),
       zone("field"),
       button("GY " + player.gy.length, () => open({ grave: side }), "", {
@@ -536,15 +800,23 @@ function DuelBoard({
   }
   if (active) {
     if (pending?.kind === "response") {
+      const { window, spell, summon, attack, damage } = pending;
+      const triggerId =
+        spell?.cardId ??
+        (summon
+          ? game.players[summon.side].monsters[summon.zone]?.cardId
+          : game.players[attack.attackerSide].monsters[attack.attackerZone]
+              ?.cardId);
+      const threat = defs[triggerId];
       prompt =
-        "Respond to " +
-        {
-          attack: "an attack",
-          damage: "battle damage",
-          spell: "a spell",
-          summon: "a summon",
-        }[pending.window] +
-        " or pass.";
+        window === "damage"
+          ? "Block " + damage.amount + " damage or pass."
+          : window === "attack"
+            ? attack.target === "direct"
+              ? "Stop the direct attack or pass."
+              : "Defend M" + (attack.target + 1) + " or pass."
+            : "Respond to " + threat.name + " or pass.";
+      add("Review", () => open({ reaction: threat }), "");
       add("Pass", () => act({ type: "pass" }), "");
       chain.forEach((zone) =>
         add("Chain " + defs[you.spells[zone].cardId].name, () =>
@@ -579,11 +851,12 @@ function DuelBoard({
           );
       } else if (card) prompt = "Only ready attack units can strike.";
     } else if (main) {
-      prompt = you.normalUsed
-        ? "Set traps or play a spell."
-        : you.hand.some(playable)
-          ? "Pick a glowing card to play."
-          : "Check your field or advance.";
+      prompt =
+        abilities.length || spellReady.some(Boolean)
+          ? "Use a glowing field card or play from hand."
+          : you.hand.some(playable)
+            ? "Pick a glowing card to play."
+            : "Check your field or advance.";
       if (card) {
         prompt = card.name;
         if (handIndex != null) {
@@ -634,7 +907,7 @@ function DuelBoard({
         } else if (sel.kind === "monster") {
           const zone = sel.zone,
             unit = you.monsters[zone];
-          const power = ignitions(game, "you").find((i) => i.zone === zone);
+          const power = abilities.find((i) => i.zone === zone);
           if (power)
             add(card.effect === "boost" ? "+500 ATK" : "Switch", () =>
               cast(
@@ -738,14 +1011,81 @@ function DuelBoard({
         { title: "Card detail", close },
         h(Face, { mode: "full", card: defs[panel.id], stats: panel.stats }),
       );
+    if (panel.reaction)
+      return h(
+        Sheet,
+        { title: "Chain window", close },
+        h(
+          "section",
+          { className: "chain-trigger" },
+          h(Illustration, { card: panel.reaction }),
+          h(
+            "div",
+            {},
+            h("b", {}, panel.reaction.name),
+            h("p", {}, panel.reaction.text),
+          ),
+        ),
+        h("h3", {}, "Your responses"),
+        chain.map((zone) => {
+          const trap = defs[you.spells[zone].cardId];
+          return h(
+            "section",
+            { key: zone, className: "response" },
+            h(
+              "div",
+              { className: "chain-option" },
+              h(Illustration, { card: trap }),
+              h(
+                "div",
+                {},
+                h("b", {}, "S" + (zone + 1) + " · " + trap.name),
+                h("p", {}, trap.text),
+              ),
+            ),
+            button(
+              "Chain " + trap.name,
+              () => act({ type: "activateResponse", zone }),
+              "primary",
+            ),
+          );
+        }),
+        button("Pass", () => act({ type: "pass" })),
+      );
     if (panel.grave)
       return h(
         Sheet,
         { title: "Graveyard", close },
         game.players[panel.grave].gy.length
-          ? game.players[panel.grave].gy.map((id, i) =>
-              button(defs[id].name, () => inspect(id), "", { key: i }),
-            )
+          ? game.players[panel.grave].gy
+              .slice()
+              .reverse()
+              .map((id, i) => {
+                const lost = defs[id];
+                return button(
+                  h(
+                    React.Fragment,
+                    {},
+                    h(Illustration, { card: lost }),
+                    h(
+                      "span",
+                      {},
+                      lost.name,
+                      h(
+                        "small",
+                        {},
+                        typeLabel(lost),
+                        lost.kind === "monster"
+                          ? " · " + lost.atk + " / " + lost.def
+                          : "",
+                      ),
+                    ),
+                  ),
+                  () => inspect(id),
+                  "grave-entry",
+                  { key: i },
+                );
+              })
           : "No cards here.",
       );
     if (panel.hint) {
@@ -818,19 +1158,22 @@ function DuelBoard({
     h(
       "header",
       { className: "hud" },
-      h(Life, { player: rival, side: "rival", fx }),
+      h(Life, { player: rival, side: "rival", turn }),
       button("Menu", () => open("menu")),
-      h(Life, { player: you, side: "you", fx }),
+      h(Life, { player: you, side: "you", turn }),
     ),
     h(
       "div",
       {
+        ref: table,
         className: "table-wrap",
+        "data-turn": turn,
         style: {
           "--venue-x": (rival.division - 1) % 5,
           "--venue-y": Math.floor((rival.division - 1) / 5),
         },
       },
+      h("span", { className: "strike", "aria-hidden": true }),
       half("rival"),
       h(
         "div",
@@ -839,7 +1182,11 @@ function DuelBoard({
         phases.map((p) =>
           h(
             "span",
-            { key: p, className: p === phase ? "is-now" : "" },
+            {
+              key: p,
+              className: p === phase ? "is-now" : "",
+              "aria-current": p === phase ? "step" : undefined,
+            },
             phaseName(p),
           ),
         ),
@@ -852,14 +1199,41 @@ function DuelBoard({
       h(
         "section",
         { className: "intel" },
-        card
-          ? h(Face, { mode: "full", card, stats: sel.stats })
-          : h(React.Fragment, {}, power(rival), power(you)),
+        focus.unit
+          ? h(Face, {
+              key: focus.unit.id,
+              mode: "full",
+              card: focus.unit,
+              stats: focus.stats,
+            })
+          : h(
+              React.Fragment,
+              {},
+              h("h3", {}, "Division powers"),
+              power(rival),
+              power(you),
+              h("h3", {}, "Recent plays"),
+              game.log
+                .slice(-4, -1)
+                .reverse()
+                .map((entry) =>
+                  h(
+                    "div",
+                    { key: entry.id, className: "record " + entry.tone },
+                    entry.text,
+                  ),
+                ),
+            ),
       ),
       h("div", { className: "news", role: "status" }, game.log.at(-1)?.text),
       h(
         "div",
-        { className: "prompt", "aria-live": "polite" },
+        {
+          className:
+            "prompt" +
+            (active && pending?.kind === "response" ? " counter" : ""),
+          "aria-live": "polite",
+        },
         (active ? "You · " : "") + (error || prompt),
       ),
       h(
@@ -896,7 +1270,7 @@ function DuelBoard({
                   : playable(id, index)
                     ? "is-live"
                     : "",
-                { key: id, "aria-label": defs[id].name },
+                { key: id, "aria-label": defs[id].name, ...glance(defs[id]) },
               ),
             )
           : h("p", {}, "Hand empty"),

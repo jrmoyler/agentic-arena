@@ -1,0 +1,512 @@
+/* Card stock. Enamel identifies the play class, metal and stones identify rarity. */
+.face.etched {
+  --enamel: #a0451d;
+  --metal: #c5956e;
+  --inked: color-mix(in srgb, var(--enamel) 31%, #0c080d);
+  --shine: color-mix(in srgb, var(--metal) 40%, #fffce5);
+  --rim: linear-gradient(
+    132deg,
+    #583521,
+    var(--shine) 9%,
+    var(--metal) 21%,
+    #44271c 42%,
+    var(--shine) 68%,
+    var(--metal) 87%,
+    #593820
+  );
+  --cut: 8px;
+  --book: Georgia, "Times New Roman", serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  gap: 0;
+  padding: 3px;
+  color: #fff7e2;
+  text-align: center;
+  background:
+    repeating-linear-gradient(50deg, #fff4 0, transparent 0.5px 3px) padding-box,
+    linear-gradient(
+        125deg,
+        var(--enamel),
+        var(--inked) 42%,
+        var(--enamel) 77%,
+        var(--inked)
+      )
+      padding-box,
+    var(--rim) border-box;
+  box-shadow:
+    inset 0 0 0 1px #140e10,
+    0 3px 5px #0008;
+}
+.etched[data-kind="trap"] {
+  --enamel: #9e205d;
+}
+.etched[data-kind="field"] {
+  --enamel: #3d722d;
+}
+.etched[data-kind="continuous"] {
+  --enamel: #196d98;
+}
+.etched[data-kind="spell"] {
+  --enamel: #0b7868;
+}
+.etched[data-kind="equip"] {
+  --enamel: #5a4294;
+}
+.etched[data-grade="Uncommon"] {
+  --metal: #a5beae;
+}
+.etched[data-grade="Rare"] {
+  --metal: #95cdfa;
+}
+.etched[data-grade="Epic"] {
+  --metal: #d5a1fc;
+}
+.etched[data-grade="Legendary"] {
+  --metal: #ffca53;
+}
+
+.etched:not(.mini)::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border: 1px solid var(--metal);
+  opacity: 0.78;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: -1;
+}
+.etched > strong,
+.etched > .plate {
+  position: relative;
+  background:
+    linear-gradient(0deg, #1108127d, transparent 45%, #fff1 85%, #14090559),
+    linear-gradient(
+      95deg,
+      var(--enamel) -50%,
+      var(--inked) 35% 65%,
+      var(--enamel) 150%
+    );
+  color: #fff9e9;
+  text-shadow: 0 1px 2px #000;
+  box-shadow:
+    inset 0 1px #fff3,
+    inset 0 -1px #110910;
+  line-height: 1.06;
+}
+.face.etched > strong {
+  font-family: var(--book);
+  letter-spacing: -0.015em;
+  padding: 1px 3px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.face.etched .window {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  background: var(--rim);
+  padding-block: 1px;
+  isolation: isolate;
+}
+.face.etched .window .illustration {
+  position: absolute;
+  inset: 1px;
+  aspect-ratio: auto;
+  max-height: none;
+  border-radius: 0;
+  clip-path: polygon(
+    0 var(--cut),
+    var(--cut) 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+}
+.etched .cut {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(135deg, var(--inked) 25%, transparent 26%) left top,
+    linear-gradient(225deg, var(--inked) 25%, transparent 26%) right top,
+    linear-gradient(315deg, var(--inked) 25%, transparent 26%) right bottom,
+    linear-gradient(45deg, var(--inked) 25%, transparent 26%) left bottom;
+  background-size: calc(2 * var(--cut)) calc(2 * var(--cut));
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.etched .seal {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 35% 12%, #fff8, transparent 30%) padding-box,
+    radial-gradient(ellipse at 50% 80%, var(--enamel), #2d0d0a) padding-box,
+    var(--rim) border-box;
+  box-shadow:
+    0 1px 2px #000c,
+    inset 0 0 0 1px #250904;
+  font: bold 13px/1 var(--book);
+  text-shadow: 0 1px 2px #160400;
+}
+.etched .stones {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  display: flex;
+  gap: 0.42em;
+  padding: 0.36em 1em 0.35em 1.4em;
+  font-size: 8px;
+  background: var(--inked);
+  clip-path: polygon(0 100%, 1em 0, 100% 0, 100% 100%);
+}
+.etched .stones i {
+  width: 0.66em;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  background: conic-gradient(
+    from -45deg,
+    var(--shine),
+    var(--metal),
+    #976239,
+    var(--metal)
+  );
+}
+.face.etched .plate {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 0.19em 0.1em;
+  color: #fff9e9;
+  font: bold 13px/1.05 var(--book);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.etched .value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+}
+.etched .value > span,
+.etched .tributes {
+  font:
+    700 0.68em/1 system-ui,
+    sans-serif;
+  color: var(--shine);
+}
+.etched .tributes {
+  padding: 0.3em;
+  border-inline: 1px solid var(--metal);
+}
+.face.etched.full {
+  --cut: 18px;
+  padding: 9px;
+  border-width: 3px;
+  border-radius: 11px;
+  gap: 0;
+  height: auto;
+  container-type: inline-size;
+}
+.etched.full::before {
+  inset: 4px;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #180d11,
+    inset 0 0 0 1px #180d11;
+}
+.face.etched.full > strong {
+  padding: 0.32em 0.4em;
+  font-size: clamp(17px, 6.5cqw, 26px);
+  color: var(--shine);
+  display: block;
+  overflow: visible;
+}
+.face.etched.full .window {
+  flex: none;
+  aspect-ratio: 1.1;
+}
+.duel .intel .etched.full .window {
+  max-height: 22dvh;
+  width: 100%;
+}
+.etched.full .seal {
+  left: 1%;
+  top: 1%;
+  width: 1.7em;
+  border-width: 2px;
+  font-size: clamp(18px, 7.5cqw, 31px);
+}
+.etched.full .stones {
+  font-size: clamp(12px, 4cqw, 17px);
+}
+.etched.full .rules {
+  display: block;
+  color: #271810;
+  background:
+    linear-gradient(108deg, #c4925229, transparent 30% 70%, #bc8f5d30),
+    radial-gradient(ellipse, #fff9e2, #e3c79d);
+  padding: 0.55em 0.75em;
+  box-shadow:
+    inset 0 0 0 2px #603a2359,
+    inset 0 0 0 3px #fff2d3;
+  font: 500 clamp(15px, 4.55cqw, 19px)/1.26 var(--book);
+  text-align: left;
+}
+.etched.full .rules small {
+  display: block;
+  font: bold 0.9em/1.2 var(--book);
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid #70442280;
+}
+.face.etched.full .rules p {
+  margin: 0.35em 0 0;
+  font: inherit;
+  color: inherit;
+}
+.face.etched.full .plate {
+  font-size: clamp(18px, 6.2cqw, 26px);
+  padding-block: 0.25em;
+}
+.etched.full .edition {
+  display: block;
+  font:
+    bold 11px/1.45 system-ui,
+    sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--shine);
+  background: var(--inked);
+}
+.etched.full .edition::before,
+.etched.full .edition::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  aspect-ratio: 1;
+  background: var(--tint);
+  margin-inline: 1em;
+  transform: rotate(45deg);
+}
+.duel .hand .face.etched {
+  padding: 3px;
+  gap: 0;
+}
+.duel .hand .face.etched .plate {
+  font-size: 12px;
+}
+.duel .zone .face.etched.mini {
+  padding: 0;
+  gap: 0;
+  --cut: 4px;
+}
+.duel .zone .face.etched.mini b {
+  font-family: system-ui, sans-serif;
+  background: linear-gradient(transparent, var(--inked) 30%);
+  text-shadow: 0 1px 1px black;
+}
+
+/* Strike the corners of the bezel with opposing metal leaves. */
+.etched .cut::before,
+.etched .cut::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--cut) * 2.3);
+  height: calc(var(--cut) * 2.3);
+  background: var(--rim);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 100%,
+    93% 82%,
+    90% 44%,
+    66% 24%,
+    86% 54%,
+    85% 67%,
+    34% 15%,
+    46% 14%,
+    77% 35%,
+    56% 10%,
+    19% 8%
+  );
+}
+.etched .cut::before {
+  top: 0;
+  right: 0;
+}
+.etched .cut::after {
+  bottom: 0;
+  left: 0;
+  transform: rotate(180deg);
+}
+.etched.full > strong::before,
+.etched.full > strong::after {
+  content: "";
+  position: absolute;
+  width: 1em;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--rim);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    23% 12%,
+    38% 38%,
+    68% 50%,
+    38% 62%,
+    23% 88%,
+    100% 100%,
+    0 100%,
+    16% 62%,
+    42% 50%,
+    16% 38%
+  );
+}
+.etched.full > strong::after {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+}
+.face.etched.full > strong {
+  padding-inline: 1em;
+}
+.etched.full .plate {
+  border-block: 1px solid var(--metal);
+}
+.etched.full .seal {
+  box-shadow:
+    0 0 0 1px #341907,
+    0 0 0 2px var(--shine),
+    1px 2px 5px black,
+    inset 0 0 0 1px #250904;
+}
+.etched.full .tributes {
+  font-size: 0.6em;
+}
+.etched.full .edition {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--inked) 22% 78%,
+    transparent
+  );
+}
+.etched[data-grade="Legendary"] {
+  --rim: linear-gradient(
+    125deg,
+    #793911,
+    #fffad1 7%,
+    #ffd675 15%,
+    #b5771a 23%,
+    #fff7b9 41%,
+    #9c4e12 60%,
+    #ffdc89 74%,
+    #fffad7 80%,
+    #a96614 90%,
+    #f2b956
+  );
+}
+.etched:is([data-grade="Epic"], [data-grade="Legendary"]) > strong {
+  color: var(--shine);
+  background:
+    linear-gradient(
+      148deg,
+      transparent 54%,
+      #fff1 55% 60%,
+      transparent 61% 64%,
+      #fff1 65% 68%,
+      transparent 69%
+    ),
+    radial-gradient(ellipse at top, var(--enamel), var(--inked));
+}
+.dk-view .face.etched {
+  padding: 5px;
+  container-type: inline-size;
+}
+.dk-view .face.etched strong {
+  color: var(--shine);
+  display: block;
+  padding-block: 0.35em;
+  font-size: clamp(13px, 8.2cqw, 19px);
+}
+.dk-view .face.etched .plate {
+  padding-block: 0.33em;
+  font-size: clamp(13px, 8cqw, 20px);
+}
+.dk-view .face.etched .seal {
+  font-size: clamp(13px, 9.5cqw, 21px);
+}
+.dk-view .face.etched .stones {
+  font-size: clamp(8px, 5.5cqw, 12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .etched:not(.mini):is([data-grade="Epic"], [data-grade="Legendary"]):is(
+      .full,
+      :hover
+    )::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    background: linear-gradient(
+      114deg,
+      transparent 30%,
+      #a7f9ff30 42%,
+      #fffbd954 48%,
+      #ecaaff32 52%,
+      transparent 64%
+    );
+    animation: print-sheen 870ms ease-in-out both;
+  }
+  @keyframes print-sheen {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+}
+
+/* Keep the long names and Tribute requirement visible in compact slots. */
+@container (max-width: 235px) {
+  .face.etched.full .plate {
+    font-size: 16px;
+  }
+  .etched.full .edition {
+    letter-spacing: 0.05em;
+  }
+  .etched.full .edition::before,
+  .etched.full .edition::after {
+    margin-inline: 0.45em;
+  }
+}
+.duel .hand .face.etched strong {
+  display: block;
+  overflow: visible;
+  padding-inline: 1px;
+}
+.duel .hand .face.etched strong.long-name {
+  font-size: 12px;
+  line-height: 1;
+}

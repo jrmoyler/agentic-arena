@@ -1,7 +1,7 @@
 import { preparePaintings } from "./assets/card-illustration-core.js";
 import { portrait } from "./portraits.js";
 import { ce as React, by } from "./runtime.js";
-import { Ma, Do, competitiveIssue, dn, zl, P1, powers } from "./engine.js";
+import { Do, competitiveIssue, dn, zl, P1, powers } from "./engine.js";
 import { Decks } from "./decks.js";
 import { ry as Board } from "./board.js";
 import { dy as unlock, my as effect } from "./sound.js";
@@ -705,7 +705,7 @@ fetch("/data/card-art-catalog.json")
   .then((r) => r.json())
   .then((catalog) => {
     if (catalog.length !== 1200) throw Error();
-    preparePaintings(catalog, Ma);
+    preparePaintings(catalog);
     root.render(h(App, { catalog }));
   })
   .catch(() =>

@@ -1,5 +1,7 @@
 # Agentic Arena
 
+![Eight illustrated cards from the collection](docs/collection.jpg)
+
 A single-player tactical card battler for touch and desktop. Pick a division, choose **Fight ATLAS**, then tap a highlighted card. **Hint** explains a legal play and lets you take it. **Menu** pauses the duel, shows both powers and lets you save and exit.
 
 ## Ways to play
@@ -34,3 +36,12 @@ Campaign rivals use training, measured, fierce and elite decks across the four c
 
 - `npm run test:competitive` checks every ordered matchup with both starting orders. Add `-- --holdout` for the second seed set.
 - `python tests/mobile.py` checks nine touch layouts and runs two complete duels in Chromium emulation. Set `MOBILE_SCREENS` to a directory to capture screenshots. See the [competitive and mobile report](docs/competitive.md).
+
+### Card collection
+
+Open **Starter deck · Edit** and choose **Catalog**. Select the illustration for the full rules. The number in the seal is monster level. The stones show rarity, from one for Common to five for Legendary. Use **Next** or the arrow keys to move through your filtered results. **Test hand** deals five from the current deck without creating a match save.
+
+The first offline install includes roughly 40 MiB of local artwork. Each entry in `plates.js` maps 20 permanent card IDs to one five-column, four-row sheet in reading order. The live renderer reads this mapping independently of deck order. The original procedural renderer is retained for legacy previews.
+
+- Run `python tests/frames.py` for four card sizes, offline pixel fingerprints and panel alignment.
+- Run `AUDIT_CATALOG=1 python tests/browser.py` for the narrow gallery sweep plus play and deck editing.

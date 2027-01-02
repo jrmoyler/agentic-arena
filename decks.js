@@ -1,4 +1,5 @@
-import { portrait } from "./portraits.js";
+import { Face } from "./board.js";
+import { deal } from "./journey.js";
 import { ce as React } from "./runtime.js";
 import {
   Ma,
@@ -8,12 +9,20 @@ import {
   competitiveDeck,
   competitiveIssue,
 } from "./engine.js";
-import { renderCardIllustration } from "./assets/card-illustration-core.js";
+
 export { validDeck };
 
 const { createElement: h, useState, useMemo, useRef, useEffect } = React;
 const PAGE = 24;
-const defaults = { query: "", group: "", kind: "", sort: "", page: 0 };
+const defaults = {
+  query: "",
+  group: "",
+  kind: "",
+  sort: "",
+  rarity: "",
+  available: false,
+  page: 0,
+};
 const types = {
   monster: "Monster",
   trap: "Trap",
@@ -43,16 +52,6 @@ function issue(cards, division) {
   return "";
 }
 
-const Art = React.memo(({ raw }) =>
-  raw.type === "Overseer"
-    ? portrait(raw.division, "dk-art", raw.id)
-    : h("div", {
-        className: "dk-art",
-        "aria-hidden": true,
-        dangerouslySetInnerHTML: { __html: renderCardIllustration(raw) },
-      }),
-);
-
 function button(label, onClick, props = {}) {
   return h("button", { type: "button", onClick, ...props }, label);
 }
@@ -70,8 +69,8 @@ export function Decks({
       const c = Ma(raw);
       return {
         ...c,
-        raw,
         search: [
+          c.id,
           c.name,
           c.faction,
           c.role,
@@ -105,13 +104,38 @@ export function Decks({
   const [filter, setFilter] = useState(defaults);
   const [message, say] = useState("");
   const [discard, setDiscard] = useState(false);
+  const [preview, inspect] = useState(null);
+  const [hand, setHand] = useState(null);
+  const gallery = useRef(null);
   const scroller = useRef(null);
   const prompt = useRef(null);
   const saved = history.at(-1);
   const ids = saved || starter;
   const current = ids.map((id) => byID.get(id));
   const counts = composition(current, division);
-  const { query, kind, group, sort, page } = filter;
+  const { query, kind, group, sort, rarity, available, page } = filter;
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  function blocked(c) {
+    if (!mine && ids.includes(c.id)) return "In deck";
+    if (!picked) return "";
+    const incoming = mine ? picked : c;
+    const outgoing = mine ? c : picked;
+    if (
+      competitive &&
+      incoming.kind !== "monster" &&
+      current.filter(
+        (x) =>
+          x !== outgoing &&
+          x.kind !== "monster" &&
+          x.effect === incoming.effect,
+      ).length >= 3
+    )
+      return "Effect limit · 3";
+    return issue(
+      current.map((x) => (x === outgoing ? incoming : x)),
+      division,
+    );
+  }
   const matches = (mine ? current : cards).filter(
     (c) =>
       (!group ||
@@ -119,7 +143,9 @@ export function Decks({
           ? c.division == null
           : String(c.division) === group)) &&
       (!kind || (kind === "basic" ? basic(c) : c.kind === kind)) &&
-      c.search.includes(query.trim().toLowerCase()),
+      (!rarity || c.rarity === rarity) &&
+      terms.every((term) => c.search.includes(term)) &&
+      (!available || !blocked(c)),
   );
   if (sort === "name") matches.sort((a, b) => a.name.localeCompare(b.name));
   else if (sort) matches.sort((a, b) => b[sort] - a[sort]);
@@ -134,7 +160,26 @@ export function Decks({
     setFilter({ ...filter, page: 0, ...next });
     scroller.current.scrollTop = 0;
   }
+  function draw() {
+    const seed = 1 + Math.floor(Math.random() * 2147483646);
+    const game = deal(
+      catalog,
+      {
+        mode: "duel",
+        first: "you",
+        level: competitive ? 3 : 1,
+        division,
+        rival: division,
+        seed,
+      },
+      ids,
+    );
+    browse(true);
+    setHand(game.players.you.hand.map((id) => byID.get(id)));
+  }
   function browse(next, selection = null) {
+    setHand(null);
+    inspect(null);
     pick(selection);
     setMine(next);
     change(defaults);
@@ -162,8 +207,22 @@ export function Decks({
   useEffect(() => {
     if (discard) prompt.current.showModal();
   }, [discard]);
+  const results = hand || matches;
+  const viewed = results[preview];
+  useEffect(() => {
+    if (viewed) {
+      if (!gallery.current.open) gallery.current.showModal();
+      gallery.current.scrollTop = 0;
+    }
+  }, [viewed]);
   useEffect(() => {
     const listener = (e) => {
+      if (viewed) {
+        if (e.key === "ArrowLeft" && preview > 0) inspect(preview - 1);
+        if (e.key === "ArrowRight" && preview < results.length - 1)
+          inspect(preview + 1);
+        return;
+      }
       if (
         e.key !== "Escape" ||
         discard ||
@@ -172,7 +231,8 @@ export function Decks({
       )
         return;
       e.preventDefault();
-      if (query) change({ query: "" });
+      if (hand) browse(true);
+      else if (query) change({ query: "" });
       else if (picked) browse(!mine);
       else close();
     };
@@ -193,27 +253,8 @@ export function Decks({
       ),
     );
   }
-  function tile(c) {
-    const inDeck = ids.includes(c.id);
-    const incoming = mine ? picked : c;
-    const outgoing = mine ? c : picked;
-    const overLimit =
-      competitive &&
-      picked &&
-      incoming.kind !== "monster" &&
-      current.filter((x) => x !== outgoing && x.effect === incoming.effect)
-        .length >= 3;
-    const problem =
-      !mine && inDeck
-        ? "In deck"
-        : overLimit
-          ? "Effect limit · 3"
-          : picked
-            ? issue(
-                current.map((x) => (x === outgoing ? incoming : x)),
-                division,
-              )
-            : "";
+  function swapButton(c) {
+    const problem = blocked(c);
     const action =
       problem ||
       (picked
@@ -223,28 +264,76 @@ export function Decks({
         : mine
           ? "Replace"
           : "Swap in");
+    return button(
+      action,
+      () => {
+        if (!picked) browse(!mine, c);
+        else if (mine) swap(picked, c);
+        else swap(c, picked);
+      },
+      {
+        disabled: !!problem,
+        "aria-label": action + " · " + c.name,
+        className: "dk-swap" + (picked ? " dk-apply" : ""),
+      },
+    );
+  }
+  function tile(c, index) {
     return h(
       "article",
-      { key: c.id, className: "dk-tile", "data-kind": c.kind },
-      h(Art, { raw: c.raw }),
-      h(
-        "div",
-        { className: "dk-info" },
-        h("small", null, types[c.kind], c.level ? " · Lv " + c.level : ""),
-        h("h3", null, c.name),
-        h("div", { className: "dk-origin" }, c.faction, " · ", c.rarity),
-        c.level > 0 && h("strong", null, "ATK ", c.atk, "  DEF ", c.def),
-        h("p", null, c.text),
-      ),
+      { key: c.id, className: "dk-tile" },
       button(
-        action,
-        () => (picked ? swap(incoming, outgoing) : browse(!mine, c)),
+        h(Face, { card: c, mode: "inhand" }),
+        () => inspect(page * PAGE + index),
         {
-          disabled: !!problem,
-          "aria-label": action + " · " + c.name,
-          className: picked ? "dk-apply" : "",
+          className: "dk-view",
+          "aria-label": "Inspect " + c.name,
+          "aria-haspopup": "dialog",
         },
       ),
+      hand && h("p", null, c.text),
+      swapButton(c),
+    );
+  }
+  function comparison(candidate) {
+    const adding = mine ? picked : candidate;
+    const removing = mine ? candidate : picked;
+    const changes = [];
+    function delta(name, before, after) {
+      const difference = after - before;
+      if (difference)
+        changes.push(name + (difference > 0 ? " +" : " ") + difference);
+    }
+    if (adding.kind === "monster" && removing.kind === "monster") {
+      delta("ATK", removing.atk, adding.atk);
+      delta("DEF", removing.def, adding.def);
+    }
+    delta("Low level", Number(basic(removing)), Number(basic(adding)));
+    delta(
+      "Home",
+      Number(removing.division === division),
+      Number(adding.division === division),
+    );
+    return h(
+      "div",
+      { className: "dk-meta" },
+      h("b", null, mine ? "Adding " : "Removing ", picked.name),
+      changes.length > 0 && h("div", null, changes.join(" · ")),
+      h(
+        "details",
+        { key: candidate.id },
+        h("summary", null, "Compare effects"),
+        h("p", null, h("strong", null, removing.name, " · "), removing.text),
+        h("p", null, h("strong", null, adding.name, " · "), adding.text),
+      ),
+    );
+  }
+  function dismiss() {
+    const next = Math.floor(preview / PAGE);
+    inspect(null);
+    if (next !== page) change({ page: next });
+    requestAnimationFrame(() =>
+      scroller.current?.querySelectorAll(".dk-view")[preview % PAGE]?.focus(),
     );
   }
   return h(
@@ -290,9 +379,10 @@ export function Decks({
             "div",
             { className: "dk-tabs" },
             button("Deck · " + ids.length, () => browse(true), {
-              "aria-pressed": mine,
+              "aria-pressed": mine && !hand,
             }),
             button("Catalog", () => browse(false), { "aria-pressed": !mine }),
+            button("Test hand", draw, { "aria-pressed": !!hand }),
             button(
               "Undo",
               () => {
@@ -317,6 +407,25 @@ export function Decks({
         " spells · ",
         counts.traps,
         " traps",
+        h(
+          "details",
+          null,
+          h("summary", { "aria-label": "Deck rules" }, "Rules"),
+          h(
+            "div",
+            null,
+            "40 unique cards · At least 20 from ",
+            home,
+            " (",
+            counts.home,
+            ") · 12+ monsters at level 4 or below (",
+            counts.basic,
+            ") · One Ultimate max (",
+            counts.ultimate,
+            ")",
+            competitive && " · Limit three per spell or trap effect",
+          ),
+        ),
       ),
       h("div", { className: "dk-feedback", role: "status" }, message),
     ),
@@ -328,63 +437,86 @@ export function Decks({
         ref: scroller,
         "aria-label": "Card results",
       },
-      h(
-        "p",
-        { className: "dk-rules" },
-        "Keep 40 unique cards, including at least 20 from ",
-        home,
-        " (",
-        counts.home,
-        ") and 12 monsters at level 4 or below (",
-        counts.basic,
-        "). Limit one Ultimate.",
-        competitive &&
-          " Competitive decks allow three cards per spell or trap effect.",
-      ),
-      h(
-        "div",
-        { className: "dk-filters" },
-        h("input", {
-          type: "search",
-          "aria-label": "Search cards",
-          placeholder: "Search names, effects, roles…",
-          value: query,
-          onChange: (e) => change({ query: e.target.value }),
-        }),
-        select("group", "Division", {
-          ...Object.fromEntries(divisions.map((d) => [d.id, d.faction])),
-          shared: "Shared cards",
-        }),
-        select("kind", "Type", { basic: "Level 4 or below", ...types }),
-        select("sort", "Sort", {
-          name: "Name",
-          atk: "Highest ATK",
-          def: "Highest DEF",
-          level: "Highest level",
-        }),
-      ),
-      h(
-        "div",
-        { className: "dk-pages" },
-        h(
-          "span",
-          { role: "status" },
-          matches.length.toLocaleString(),
-          " cards",
-          matches.length ? " · " + (page + 1) + " / " + pages : "",
-        ),
-        button("Previous", () => change({ page: page - 1 }), {
-          disabled: page === 0,
-        }),
-        button("Next", () => change({ page: page + 1 }), {
-          disabled: page >= pages - 1,
-        }),
-      ),
-      matches.length
+      hand
+        ? h(
+            "div",
+            { className: "dk-sample" },
+            h(
+              "span",
+              { role: "status" },
+              h("b", null, "Opening hand"),
+              " · ",
+              hand.filter(basic).length,
+              " ready to summon without tribute",
+            ),
+            button("Deal again", draw, { className: "dk-apply" }),
+          )
+        : h(
+            React.Fragment,
+            null,
+            h(
+              "div",
+              { className: "dk-filters" },
+              h("input", {
+                type: "search",
+                "aria-label": "Search cards",
+                placeholder: "Search names, effects, roles…",
+                value: query,
+                onChange: (e) => change({ query: e.target.value }),
+              }),
+              select("group", "Division", {
+                ...Object.fromEntries(divisions.map((d) => [d.id, d.faction])),
+                shared: "Shared cards",
+              }),
+              select("kind", "Type", { basic: "Level 4 or below", ...types }),
+              select(
+                "rarity",
+                "Rarity",
+                Object.fromEntries(
+                  ["Legendary", "Epic", "Rare", "Uncommon", "Common"].map(
+                    (r) => [r, r],
+                  ),
+                ),
+              ),
+              select("sort", "Sort", {
+                name: "Name",
+                atk: "Highest ATK",
+                def: "Highest DEF",
+                level: "Highest level",
+              }),
+            ),
+            h(
+              "div",
+              { className: "dk-pages" },
+              h(
+                "span",
+                { role: "status" },
+                matches.length.toLocaleString(),
+                matches.length === 1 ? " card" : " cards",
+                matches.length
+                  ? h("span", null, "Page " + (page + 1) + " / " + pages)
+                  : "",
+              ),
+              (!mine || picked) &&
+                button(
+                  picked ? "Legal only" : "Not in deck",
+                  () => change({ available: !available }),
+                  { "aria-pressed": available },
+                ),
+              button("Prev", () => change({ page: page - 1 }), {
+                "aria-label": "Previous",
+                disabled: page === 0,
+              }),
+              button("Next", () => change({ page: page + 1 }), {
+                disabled: page >= pages - 1,
+              }),
+            ),
+          ),
+      results.length
         ? h(
             "div",
             { className: "dk-grid" },
-            matches.slice(page * PAGE, (page + 1) * PAGE).map(tile),
+            results.slice(page * PAGE, (page + 1) * PAGE).map(tile),
           )
         : h(
             "div",
@@ -392,7 +524,8 @@ export function Decks({
             "No matching cards. ",
             button("Clear filters", () => change(defaults)),
           ),
-      page < pages - 1 &&
+      !hand &&
+        page < pages - 1 &&
         button(
           "Next page",
           () => {
@@ -402,6 +535,59 @@ export function Decks({
           { className: "dk-next" },
         ),
     ),
+    viewed &&
+      h(
+        "dialog",
+        {
+          ref: gallery,
+          className: "dk-gallery",
+          "aria-label": "Inspect card",
+          onCancel: (e) => {
+            e.preventDefault();
+            dismiss();
+          },
+          onClick: (e) => {
+            if (e.target === gallery.current) dismiss();
+          },
+        },
+        h(
+          "div",
+          null,
+          h(
+            "nav",
+            null,
+            button("Close", dismiss),
+            h(
+              "span",
+              { "aria-live": "polite" },
+              preview + 1,
+              " / ",
+              results.length,
+            ),
+            button("Prev", () => inspect(preview - 1), {
+              disabled: preview === 0,
+            }),
+            button("Next", () => inspect(preview + 1), {
+              disabled: preview === results.length - 1,
+            }),
+          ),
+          h(
+            "div",
+            { "aria-live": "polite", "aria-atomic": true },
+            h(Face, { card: viewed, mode: "full" }),
+          ),
+          picked
+            ? comparison(viewed)
+            : h(
+                "div",
+                { className: "dk-meta" },
+                viewed.role,
+                " · ",
+                viewed.catalogType,
+              ),
+          swapButton(viewed),
+        ),
+      ),
     discard &&
       h(
         "dialog",

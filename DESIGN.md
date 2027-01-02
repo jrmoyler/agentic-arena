@@ -3,4 +3,4 @@ Preserve classic duel combat and the complete illustrated catalog. Let a first-t
 
 ## Competitive polish
 
-Use full-bleed painted portraits and luminous artifacts as the focal points of the cards. Keep each card's original insignia, signature geometry and semantic cues readable at inspection size. Show the division environment behind the home matchup. Use ivory for legible rules, teal for the active side and gold for mastery. Preserve art offline, with no remote fonts or asset dependencies. Verify visual hierarchy at 390 × 844 and 1360 × 900.
+Use full-bleed painted portraits and luminous artifacts as the focal points of the cards. Keep the illustration clear of decorative marks. Use the level seal, rarity stones and class enamel consistently from hand to inspection. Show the division environment behind the home matchup. Use ivory for legible rules, teal for the active side and gold for mastery. Preserve art offline, with no remote fonts or asset dependencies. Verify visual hierarchy at 390 × 844 and 1360 × 900.
