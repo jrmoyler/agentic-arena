@@ -54,6 +54,7 @@ const phases = ["draw", "standby", "main1", "battle", "main2", "end"];
 
 function Sheet({ title, close, children }) {
   const ref = useRef(null);
+  const outside = useRef(false);
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
@@ -70,7 +71,12 @@ function Sheet({ title, close, children }) {
         close?.();
       },
       onClick: (event) => {
-        if (event.target === ref.current) close?.();
+        if (outside.current && event.target === ref.current) close?.();
+        outside.current = false;
+      },
+      onPointerDown: (event) => {
+        // Ignore the synthetic click after a long press that opened this dialog.
+        outside.current = event.target === ref.current;
       },
     },
     h(
@@ -231,7 +237,9 @@ export const Face = memo(function Face({
         { className: "edition" },
         card.rarity,
         card.division ? " · DIV " : " · ",
-        card.division ? String(card.division).padStart(2, "0") : card.catalogType,
+        card.division
+          ? String(card.division).padStart(2, "0")
+          : card.catalogType,
       ),
   );
 });
@@ -251,8 +259,47 @@ function useTableEffects(game) {
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
+    const hand = table.parentNode.querySelector(".hand");
+    const drawn = game.players.you.hand.findIndex(
+      (id) => !before.players.you.hand.includes(id),
+    );
+    if (drawn >= 0 && !game.winner && game.pending?.kind !== "target") {
+      const card = hand.children[drawn];
+      // Keep the new card reachable when the hand is wider than the viewport.
+      if (card) {
+        if (
+          card.offsetLeft + card.offsetWidth >
+          hand.scrollLeft + hand.clientWidth
+        )
+          hand.scrollLeft = hand.scrollWidth;
+        card.animate(
+          [
+            { transform: "translate(35%,-18%) rotate(11deg)", opacity: 0 },
+            { transform: "none", opacity: 1 },
+          ],
+          { duration: 340, easing: "ease-out" },
+        );
+      }
+    }
     const zone = (side, kind, i) =>
       table.querySelector(`.${side} [data-slot="${kind}${i}"]`);
+    function impact(cell, color, delay = 0) {
+      // Keep the effect local to the affected zone. Only animate compositor properties.
+      const flare = document.createElement("i");
+      flare.className = "duel-flare";
+      flare.setAttribute("aria-hidden", "true");
+      flare.style.color = color;
+      cell.append(flare);
+      const animation = flare.animate(
+        [
+          { transform: "scale(.15) rotate(-12deg)", opacity: 0 },
+          { transform: "scale(.65)", opacity: 0.95, offset: 0.25 },
+          { transform: "scale(1.55) rotate(28deg)", opacity: 0 },
+        ],
+        { duration: 425, delay, easing: "ease-out" },
+      );
+      animation.onfinish = animation.oncancel = () => flare.remove();
+    }
     for (const side of ["you", "rival"]) {
       for (const kind of ["monster", "spell"]) {
         const row = kind + "s";
@@ -265,7 +312,9 @@ function useTableEffects(game) {
             return;
           const cell = zone(side, kind, i);
           if (piece) {
-            cell.firstElementChild.animate(
+            if (kind === "monster" && !piece.faceDown)
+              impact(cell, "var(--gold)", 110);
+            cell.querySelector(".face, .back").animate(
               [
                 {
                   transform: "perspective(320px) rotateY(76deg) scale(.75)",
@@ -280,6 +329,7 @@ function useTableEffects(game) {
               { duration: 330, easing: "ease-out" },
             );
           } else {
+            impact(cell, "var(--danger)");
             cell.animate(
               [
                 { filter: "brightness(3.5)", transform: "scale(.88)" },
@@ -305,6 +355,20 @@ function useTableEffects(game) {
         ? table.querySelector("." + other + " .stacks")
         : zone(other, "monster", target);
     if (!start || !end) return;
+    if (!pending?.attack && target === "direct")
+      impact(end, "var(--danger)", 90);
+    start.animate(
+      [
+        { transform: "none" },
+        {
+          transform:
+            "translateY(" + (turn === "you" ? "-12%" : "12%") + ") scale(1.06)",
+          offset: 0.38,
+        },
+        { transform: "none" },
+      ],
+      { duration: 285, easing: "ease-out" },
+    );
     const bounds = table.getBoundingClientRect();
     const a = start.getBoundingClientRect();
     const b = end.getBoundingClientRect();
@@ -447,6 +511,8 @@ function DuelBoard({
   onPause,
   resultText,
   finalStage,
+  practice = false,
+  puzzle = false,
 }) {
   const {
     players: { you, rival },
@@ -459,6 +525,20 @@ function DuelBoard({
   } = game;
   const table = useTableEffects(game);
   const [hover, preview] = useState(null);
+  // A stationary press inspects a card, even during target selection.
+  // Cancel on scroll, game progress, and interruptions such as backgrounding.
+  const press = useRef({});
+  function release() {
+    clearTimeout(press.current.timer);
+    press.current = {};
+  }
+  React.useLayoutEffect(() => {
+    window.addEventListener("blur", release);
+    return () => {
+      release();
+      window.removeEventListener("blur", release);
+    };
+  }, [game]);
   function glance(unit, stats) {
     if (!unit) return {};
     const show = () => {
@@ -470,8 +550,33 @@ function DuelBoard({
         preview({ unit, stats, seq: game.seq });
     };
     return {
+      onPointerDown: (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        release();
+        const { clientX, clientY, pointerId } = event;
+        press.current = {
+          clientX,
+          clientY,
+          pointerId,
+          timer: setTimeout(() => inspect(unit.id, stats), 420),
+        };
+      },
+      onPointerMove: ({ pointerId, clientX, clientY }) => {
+        const start = press.current;
+        if (
+          pointerId === start.pointerId &&
+          Math.hypot(clientX - start.clientX, clientY - start.clientY) > 10
+        )
+          release();
+      },
+      onPointerUp: release,
+      onPointerCancel: release,
+      onContextMenu: (event) => event.preventDefault(),
       onPointerEnter: (event) => event.pointerType === "mouse" && show(),
-      onPointerLeave: () => preview(null),
+      onPointerLeave: () => {
+        release();
+        preview(null);
+      },
       onFocus: (event) =>
         event.currentTarget.matches(":focus-visible") && show(),
       onBlur: () => preview(null),
@@ -749,6 +854,10 @@ function DuelBoard({
           title,
           "aria-label": title,
           "data-slot": kind + index,
+          "data-boosted":
+            (stats && (stats.atk > unit.atk || stats.def > unit.def)) ||
+            undefined,
+          "data-stance": stats ? piece.position : undefined,
           disabled: !hot && !unit,
           ...glance(unit, stats),
         },
@@ -758,8 +867,16 @@ function DuelBoard({
       "div",
       { className: "stacks" },
       h(
-        "span",
-        {},
+        mine ? "button" : "span",
+        mine
+          ? {
+              type: "button",
+              className: "draw-pile",
+              onClick: () => open({ deck: true }),
+              "aria-label":
+                "Your remaining deck, " + player.deck.length + " cards",
+            }
+          : {},
         h("b", {}, player.deck.length),
         " deck  ",
         h("b", {}, player.hand.length),
@@ -946,7 +1063,7 @@ function DuelBoard({
       add("Cancel", cancel, "");
       if (card) add("Read", () => inspect(card.id, sel.stats), "");
     } else if (main || battle) add(advance, () => act({ type: "proceed" }));
-    if ((main || battle || pending) && !sel)
+    if (!puzzle && (main || battle || pending) && !sel)
       add("Hint", () => open({ hint: chooseAction(game, "you") }), "");
   }
   function power(player) {
@@ -971,6 +1088,19 @@ function DuelBoard({
                 ? "Draw"
                 : "You lose",
         },
+        h(
+          "div",
+          { className: "final-duel", "data-winner": winner },
+          ...[you, rival].map((player, i) =>
+            h(
+              "div",
+              { key: i },
+              portrait(player.division),
+              h("span", {}, (i ? "CPU" : "You") + " · " + player.name),
+              h("strong", {}, player.lp + " LP"),
+            ),
+          ),
+        ),
         h("p", {}, game.winReason),
         resultText && h("p", { className: "score" }, resultText),
         h(
@@ -978,10 +1108,9 @@ function DuelBoard({
           {},
           "Turn " +
             turnNumber +
-            " · Record " +
-            record.wins +
-            "–" +
-            record.losses,
+            (practice
+              ? " · Practice"
+              : " · Record " + record.wins + "–" + record.losses),
         ),
         winner === "you" &&
           onNext &&
@@ -990,8 +1119,26 @@ function DuelBoard({
             onNext,
             "primary",
           ),
-        button("Rematch", onRematch),
-        button("Divisions", onExit),
+        button(
+          puzzle ? "Retry puzzle" : practice ? "Retry position" : "Rematch",
+          onRematch,
+          !onNext ? "primary" : "",
+        ),
+
+        button(
+          puzzle ? "Puzzles" : practice ? "Exit practice" : "Divisions",
+          onExit,
+        ),
+        h(
+          "details",
+          { className: "last-plays" },
+          h("summary", {}, "Closing plays"),
+          game.log
+            .slice(-10)
+            .map((item, i) =>
+              h("p", { key: i, className: item.tone }, item.text),
+            ),
+        ),
       );
     if (opening)
       return h(
@@ -1008,8 +1155,24 @@ function DuelBoard({
     if (panel.id)
       return h(
         Sheet,
-        { title: "Card detail", close },
+        {
+          title: "Card detail",
+          close: panel.back ? () => open(panel.back) : close,
+        },
         h(Face, { mode: "full", card: defs[panel.id], stats: panel.stats }),
+        panel.stats &&
+          ["atk", "def"].map((key) => {
+            const base = defs[panel.id][key];
+            const delta = panel.stats[key] - base;
+            if (!delta) return null;
+            return h(
+              "div",
+              { key, className: "stat-breakdown" },
+              key.toUpperCase() + " · " + base + " base ",
+              h("b", {}, (delta > 0 ? "+" : "−") + Math.abs(delta)),
+              " = " + panel.stats[key],
+            );
+          }),
       );
     if (panel.reaction)
       return h(
@@ -1052,42 +1215,60 @@ function DuelBoard({
         }),
         button("Pass", () => act({ type: "pass" })),
       );
-    if (panel.grave)
+    if (panel.deck || panel.grave) {
+      // Reveal only your own remaining cards. Sort by name and ID to avoid
+      // disclosing draw order, even when different cards share a title.
+      const list = panel.deck
+        ? [...you.deck].sort(
+            (a, b) =>
+              defs[a].name.localeCompare(defs[b].name) ||
+              String(a).localeCompare(String(b)),
+          )
+        : [...game.players[panel.grave].gy].reverse();
+      const count = list.filter((id) => defs[id].kind === "monster").length;
       return h(
         Sheet,
-        { title: "Graveyard", close },
-        game.players[panel.grave].gy.length
-          ? game.players[panel.grave].gy
-              .slice()
-              .reverse()
-              .map((id, i) => {
-                const lost = defs[id];
-                return button(
+        { title: panel.deck ? "Your remaining deck" : "Graveyard", close },
+        panel.deck &&
+          list.length > 0 &&
+          h(
+            "p",
+            {},
+            count +
+              " monsters · " +
+              (list.length - count) +
+              " spells & traps · Alphabetical",
+          ),
+        list.length
+          ? list.map((id, i) => {
+              const lost = defs[id];
+              return button(
+                h(
+                  React.Fragment,
+                  {},
+                  h(Illustration, { card: lost }),
                   h(
-                    React.Fragment,
+                    "span",
                     {},
-                    h(Illustration, { card: lost }),
+                    lost.name,
                     h(
-                      "span",
+                      "small",
                       {},
-                      lost.name,
-                      h(
-                        "small",
-                        {},
-                        typeLabel(lost),
-                        lost.kind === "monster"
-                          ? " · " + lost.atk + " / " + lost.def
-                          : "",
-                      ),
+                      typeLabel(lost),
+                      lost.kind === "monster"
+                        ? " · " + lost.atk + " / " + lost.def
+                        : "",
                     ),
                   ),
-                  () => inspect(id),
-                  "grave-entry",
-                  { key: i },
-                );
-              })
+                ),
+                () => open({ id, back: panel }),
+                "grave-entry",
+                { key: i },
+              );
+            })
           : "No cards here.",
       );
+    }
     if (panel.hint) {
       const label = describe(panel.hint, game, advance);
       return h(
@@ -1101,7 +1282,13 @@ function DuelBoard({
       return h(
         Sheet,
         { title: "Surrender this duel?", close },
-        h("p", {}, "This counts as a loss."),
+        h(
+          "p",
+          {},
+          practice
+            ? "This ends practice without changing your record."
+            : "This counts as a loss.",
+        ),
         button("Confirm surrender", () =>
           act({ type: "concede", side: "you" }),
         ),
@@ -1112,14 +1299,26 @@ function DuelBoard({
         { title: "Duel log", close },
         [...game.log]
           .reverse()
-          .map((item) =>
-            h("p", { key: item.id, className: item.tone }, item.text),
+          .map((item, i) =>
+            h("p", { key: i, className: item.tone }, item.text),
           ),
       );
     return h(
       Sheet,
-      { title: "Duel menu", close },
-      button("Save & exit", onExit, "primary"),
+      {
+        title: puzzle
+          ? "Win this turn"
+          : practice
+            ? "Practice menu"
+            : "Duel menu",
+        close,
+      },
+      button(
+        puzzle ? "Puzzles" : practice ? "Exit practice" : "Save & exit",
+        onExit,
+        "primary",
+      ),
+      puzzle && button("Retry puzzle", onRematch),
       button("Log", () => open("log")),
       button(muted ? "Sound off" : "Sound on", onMute),
       button(pace === "brisk" ? "Brisk" : "Cinema", () =>
@@ -1133,7 +1332,8 @@ function DuelBoard({
       h(
         "p",
         {},
-        "Reduce rival LP to zero or make them draw from an empty deck. Tap a card twice to read it. Hint offers a legal play.",
+        "Reduce rival LP to zero or make them draw from an empty deck. Hold a card to read it. Tap your deck count for the remaining cards. " +
+          (puzzle ? "Win before the next turn." : "Hint offers a legal play."),
       ),
       h(
         "p",
@@ -1154,12 +1354,15 @@ function DuelBoard({
   }
   return h(
     "section",
-    { className: "duel arena" },
+    { className: "duel arena", "data-practice": practice },
     h(
       "header",
       { className: "hud" },
       h(Life, { player: rival, side: "rival", turn }),
-      button("Menu", () => open("menu")),
+      button(
+        puzzle ? "Menu · Win now" : practice ? "Menu · Practice" : "Menu",
+        () => open("menu"),
+      ),
       h(Life, { player: you, side: "you", turn }),
     ),
     h(
@@ -1174,6 +1377,7 @@ function DuelBoard({
         },
       },
       h("span", { className: "strike", "aria-hidden": true }),
+      h("span", { className: "astrolabe", "aria-hidden": true }),
       half("rival"),
       h(
         "div",
@@ -1225,7 +1429,11 @@ function DuelBoard({
                 ),
             ),
       ),
-      h("div", { className: "news", role: "status" }, game.log.at(-1)?.text),
+      h(
+        "div",
+        { className: "news", role: "status", title: game.log.at(-1)?.text },
+        game.log.at(-1)?.text,
+      ),
       h(
         "div",
         {
@@ -1252,7 +1460,7 @@ function DuelBoard({
               h(Face, { card: defs[t.cardId] }),
               () => resolve(t),
               "is-live",
-              { key: t.cardId },
+              { key: t.cardId, ...glance(defs[t.cardId]) },
             ),
           )
         : you.hand.length

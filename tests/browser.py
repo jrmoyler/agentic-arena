@@ -32,6 +32,19 @@ with sync_playwright() as pw:
 
     page.goto(f"http://127.0.0.1:{server.server_port}")
     page.wait_for_function("!!navigator.serviceWorker.controller")
+    before_puzzles = page.evaluate("localStorage['arena-journey-v1']")
+    tap("Puzzles")
+    assert page.locator(".trial").count() == 20
+    for index in range(20):
+        page.locator(".trial").nth(index).tap()
+        assert page.get_by_text("Hint", exact=True).count() == 0
+        tap("Menu · Win now")
+        if index == 0:
+            tap("Retry puzzle")
+            tap("Menu · Win now")
+        tap("Puzzles")
+    tap("Close")
+    assert page.evaluate("localStorage['arena-journey-v1']") == before_puzzles
     tap("Starter deck · Edit")
     # A sample opening hand uses the real deck without writing a match save.
     before = page.evaluate("localStorage['arena-journey-v1']")
@@ -124,6 +137,21 @@ with sync_playwright() as pw:
         raise AssertionError("Match did not end")
     print(page.locator("dialog").inner_text())
     tap("Divisions")
+    before = profile()
+    tap("Record")
+    tap("Replay")
+    tap("Next decision")
+    tap("Practice")
+    tap("Menu · Practice")
+    tap("Surrender")
+    tap("Confirm surrender")
+    tap("Retry position")
+    tap("Menu · Practice")
+    tap("Exit practice")
+    page.locator(".replay").wait_for()
+    assert profile() == before
+    tap("Close")
+    tap("Close")
     tap("Daily challenge")
     tap("Start duel")
     tap("Menu")

@@ -1144,3 +1144,259 @@
     padding-right: 4px;
   }
 }
+
+/* A fixed brass astrolabe sits below the glass zones, anchored to the seam. */
+.duel .astrolabe {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(96cqw, 86cqh, 620px);
+  /* Cache the conic engraving on its own layer as nearby pieces animate. */
+  transform: translateZ(0);
+  contain: strict;
+  aspect-ratio: 1;
+  border: 1px solid;
+  color: #f9d49487;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 4px #060d1c88,
+    inset 0 0 0 5px currentColor;
+  pointer-events: none;
+}
+.duel .astrolabe::before,
+.duel .astrolabe::after {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  border-radius: inherit;
+  background: repeating-conic-gradient(
+    currentColor 0 0.35deg,
+    transparent 0.35deg 3deg
+  );
+  mask-image: radial-gradient(
+    circle closest-side,
+    transparent 94%,
+    black 94.5%
+  );
+}
+.duel .astrolabe::after {
+  inset: 11%;
+  mask-image: none;
+  border: 3px double;
+  background: repeating-conic-gradient(
+    transparent 0 22.25deg,
+    #ffd59a73 22.25deg 22.5deg
+  );
+  box-shadow:
+    0 0 0 7px #03132944,
+    0 0 0 8px currentColor;
+}
+.duel .slot {
+  opacity: 0.52;
+  background:
+    var(--rule) left top / 9px 1px,
+    var(--rule) left top / 1px 9px,
+    var(--rule) right bottom / 9px 1px,
+    var(--rule) right bottom / 1px 9px,
+    var(--rule) left bottom / 5px 1px,
+    var(--rule) left bottom / 1px 5px;
+  background-repeat: no-repeat;
+}
+.duel .slot i {
+  opacity: 0.65;
+}
+.duel .half:has(.is-hot) .slot:not(.is-hot .slot) {
+  opacity: 0.25;
+}
+.duel .phase-rail {
+  border-image: linear-gradient(
+      90deg,
+      transparent,
+      var(--gold) 30% 70%,
+      transparent
+    )
+    1;
+  background: linear-gradient(90deg, #040915a6, #060b17 19% 81%, #040915a6);
+}
+.duel .phase-rail b {
+  padding-right: 5px;
+  border-right: 1px solid #d7af6f70;
+}
+.duel .phase-rail span.is-now {
+  border-radius: 1px;
+  clip-path: polygon(
+    5px 0,
+    100% 0,
+    100% calc(100% - 5px),
+    calc(100% - 5px) 100%,
+    0 100%,
+    0 5px
+  );
+}
+.duel .zone[data-stance="defense"] .mini b {
+  color: #bbe6ff;
+}
+.duel .zone[data-boosted] .mini b {
+  color: #ffde91;
+}
+.duel .zone:has(.face):not(.is-hot, .is-ready, .chosen) {
+  box-shadow: 0 2px 5px #000c;
+}
+.duel .zone .face.mini .window {
+  border: 1px solid color-mix(in srgb, var(--metal) 64%, transparent);
+  border-radius: 3px;
+}
+.duel .zone,
+.duel .hand button {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.duel .hand,
+.duel .stacks {
+  position: relative;
+}
+.duel .stacks .draw-pile {
+  color: var(--bone);
+  font: inherit;
+  padding-inline: 5px;
+}
+.duel .stacks .draw-pile b {
+  color: var(--ice);
+}
+.duel .stacks .draw-pile b + b {
+  margin-left: 0.5em;
+}
+.duel .duel-flare {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(120%, 150px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      closest-side,
+      #fffad5 2%,
+      currentColor 8%,
+      transparent 50% 63%,
+      currentColor 64%,
+      transparent 68%
+    ),
+    repeating-conic-gradient(
+      transparent 0 14deg,
+      currentColor 15deg,
+      transparent 18deg
+    );
+  mask-image: radial-gradient(closest-side, black 69%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.duel .final-duel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: -16px -16px 16px;
+  background: #040a14;
+  border-bottom: 1px solid #b29860;
+}
+.duel .final-duel > div {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: clamp(92px, 22dvh, 180px);
+  padding: 10px 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px black;
+  color: var(--ice);
+}
+.duel .final-duel > div:last-child {
+  text-align: right;
+  color: var(--danger);
+}
+.duel .final-duel strong {
+  margin-top: 5px;
+  font: bold 19px var(--mono);
+  color: var(--bone);
+}
+.duel .final-duel .portrait {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  container-type: size;
+  mask-image: linear-gradient(black 35%, #0003 78%, transparent);
+}
+.duel .final-duel .portrait::before {
+  width: max(102cqw, 102cqh);
+  top: max(49%, 8cqw + 34cqh);
+}
+.duel .final-duel[data-winner="you"] > div:last-child .portrait,
+.duel .final-duel[data-winner="rival"] > div:first-child .portrait {
+  filter: grayscale(0.92);
+  opacity: 0.62;
+}
+.duel .last-plays {
+  margin-top: 12px;
+  border-top: 1px solid #b298604d;
+}
+.duel .last-plays summary {
+  padding-block: 13px;
+  color: var(--gold);
+  cursor: pointer;
+}
+.duel .stat-breakdown {
+  font: 14px var(--mono);
+  margin-top: 8px;
+}
+.duel[data-practice="true"] .hud button {
+  color: var(--gold);
+  max-width: 94px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .duel .final-duel .portrait::before {
+    animation: duel-finale 600ms ease-out;
+  }
+  .duel .phase-rail .is-now {
+    animation: duel-phase 260ms ease-out;
+  }
+  .duel .hand .chosen .window::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      113deg,
+      transparent 31%,
+      #fffcdb88 46%,
+      #64fffa45 53%,
+      transparent 65%
+    );
+    animation: duel-glint 525ms ease-out both;
+    pointer-events: none;
+  }
+}
+@keyframes duel-finale {
+  from {
+    transform: translate(-50%, -50%) scale(1.16);
+    opacity: 0.42;
+  }
+}
+@keyframes duel-phase {
+  from {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+}
+@keyframes duel-glint {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

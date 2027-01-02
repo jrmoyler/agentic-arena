@@ -1,8 +1,10 @@
-const CACHE = "agentic-arena-journey-5";
+const CACHE = "agentic-arena-journey-6";
 const files = [
   "/",
   "/index.html",
   "/play.js",
+  "/replay.js",
+  "/chapters.webp",
   "/play.css",
   "/runtime.js",
   "/home.css",

@@ -533,3 +533,198 @@ input:focus-visible {
     height: 48px;
   }
 }
+
+/* Three edge-to-edge chapter paintings. Overscan each panel at the seam. */
+.keyart[data-chapter="1"] {
+  --panel: 50%;
+}
+.keyart[data-chapter="2"] {
+  --panel: 100%;
+}
+.keyart:not([data-chapter="3"]) {
+  background-image: none;
+}
+.keyart:not([data-chapter="3"])::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -2;
+  background: url(/chapters.webp) 73% var(--panel, 0%) / auto 300% no-repeat;
+}
+.keyart::before {
+  background: linear-gradient(90deg, #030a16fa, #061220cf 36%, transparent 68%);
+}
+@media (max-width: 600px) {
+  .keyart:not([data-chapter="3"])::after {
+    height: 240px;
+    background-position-x: 83%;
+  }
+  .keyart::before {
+    background: linear-gradient(
+      transparent 92px,
+      #071220b8 155px,
+      #071220 234px
+    );
+  }
+}
+.home .reviewBtn {
+  display: block;
+  margin: 8px 0 20px;
+  color: var(--gold);
+}
+.sheet:has(.replay) {
+  padding: clamp(12px, 4vw, 22px);
+  max-height: 93dvh;
+}
+.sheet:has(.replay) header {
+  margin-bottom: 6px;
+}
+.replay-side {
+  color: #72e5d9;
+}
+.replay-side.rival {
+  color: #ffaba1;
+}
+.replay-score,
+.replay-line,
+.transport {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.replay-score .portrait {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex: none;
+}
+.replay-score b {
+  font-size: 14px;
+  line-height: 1.1;
+}
+.replay-score strong {
+  margin-left: auto;
+  font: 700 15px monospace;
+  white-space: nowrap;
+}
+.replay-line {
+  justify-content: center;
+  margin: 6px 0;
+}
+.replay-line > div {
+  width: min(15vw, 9dvh, 74px);
+  aspect-ratio: 0.78;
+  border: 1px solid #ffffff24;
+  border-radius: 5px;
+  background: #060c19;
+  overflow: hidden;
+}
+.replay-line .hidden-unit {
+  background: url(/card-back.jpg) center/cover;
+}
+.replay-line .face {
+  width: 100%;
+  height: 100%;
+}
+.replay-event {
+  border-block: 1px solid #d4a84352;
+  padding: 9px 0;
+  margin: 8px 0;
+  line-height: 1.35;
+  font-size: 14px;
+  min-height: 85px;
+}
+.replay input {
+  width: 100%;
+  height: 44px;
+  accent-color: #00d9b5;
+  margin: 0;
+}
+.replay .transport button {
+  flex: 1;
+  padding: 0 4px;
+  font-size: 14px;
+}
+.transport + .transport {
+  margin-top: 6px;
+}
+.home .replay p {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+@media (max-width: 420px) {
+  .home .replay small {
+    font-size: 10px;
+    letter-spacing: 0.45px;
+  }
+}
+
+.home .track {
+  position: relative;
+  grid-template-columns: repeat(20, minmax(48px, 1fr));
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b7986366 transparent;
+  padding-block: 4px;
+}
+.home .track button {
+  position: relative;
+  height: 72px;
+  overflow: hidden;
+  isolation: isolate;
+  font: 600 12px monospace;
+  color: #ffedc9;
+}
+.home .track button .portrait {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.track .portrait::before {
+  width: 145%;
+}
+.home .track button b {
+  display: block;
+  position: absolute;
+  inset: auto 0 0;
+  padding: 24px 0 6px;
+  background: linear-gradient(transparent, #030714ed 74%);
+}
+.home .track button.cleared b {
+  padding-bottom: 16px;
+}
+.home .track button:disabled {
+  opacity: 0.6;
+  filter: saturate(0.42);
+}
+.home .track button[aria-pressed="true"] {
+  border-color: var(--gold);
+  outline: 1px solid var(--gold);
+  outline-offset: 1px;
+}
+.home .track button:focus-visible {
+  outline: 2px solid #00d9b5;
+}
+.home .trial {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 6px;
+  text-align: left;
+}
+.trial-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 48px 1fr auto;
+  gap: 10px;
+  color: #89e4d8;
+  font-size: 14px;
+}
+.trial-row .portrait {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+}
+.trial-row strong {
+  display: block;
+  color: #ebf1fa;
+}

@@ -45,3 +45,17 @@ The first offline install includes roughly 40 MiB of local artwork. Each entry i
 
 - Run `python tests/frames.py` for four card sizes, offline pixel fingerprints and panel alignment.
 - Run `AUDIT_CATALOG=1 python tests/browser.py` for the narrow gallery sweep plus play and deck editing.
+
+## Endgames and replay
+
+**Puzzles** opens 20 one-turn finishes, one per division. Each position comes from a campaign deal in the mastery fixtures. Play from Main Phase 1 through the last attack. Passing the turn ends the attempt. Hints are disabled and puzzle completions are saved separately from the campaign.
+
+**Record → Replay** reconstructs new completed matches from the starting deck and move history. Drag the timeline, play, step, or jump to your next decision. **Practice** branches at that decision, with unlimited retries and no match score or save changes. Legacy records and matches started before this update have no move history. The viewer rejects a replay if it cannot reproduce legal moves and the recorded winner, turn and final LP.
+
+In the gallery, swipe between prints, use **Artwork** to see the painting, and **Favorite** to save a shortlist. In a duel, hold a card to inspect it or tap the deck count to review remaining cards without revealing draw order.
+
+## iPhone and iPad
+
+The [Xcode project and validation instructions](ios/README.md) cover offline packaging, native storage, haptics and result sharing. [Preview captures](ios/previews) use the bundled game in Chromium. See [release notes](ios/Store.md) for draft listing copy and remaining Apple verification.
+
+Run `node tests/replay.mjs` to check every puzzle and 60 reconstructed games. Run `python tests/gallery.py`, `python tests/duel-polish.py` and `python tests/browser.py` with Chromium for touch and offline paths.

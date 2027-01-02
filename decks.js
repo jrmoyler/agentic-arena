@@ -14,6 +14,64 @@ export { validDeck };
 
 const { createElement: h, useState, useMemo, useRef, useEffect } = React;
 const PAGE = 24;
+const favoritesKey = "arena-favorites-v1";
+function loadFavorites() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(favoritesKey));
+    if (Array.isArray(ids)) return new Set(ids);
+  } catch {}
+  return new Set();
+}
+
+// Keep the existing card face as the sole source of the illustration. The
+// gallery can unframe it without another decode or a second atlas lookup.
+function GalleryCard({ card, art, step }) {
+  const start = useRef(null);
+  function track(e) {
+    const el = e.currentTarget;
+    if (
+      art ||
+      e.pointerType !== "mouse" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const box = el.getBoundingClientRect();
+    const x = (e.clientX - box.left) / box.width;
+    const y = (e.clientY - box.top) / box.height;
+    el.style.setProperty("--foil-x", x * 100 + "%");
+    el.style.setProperty("--foil-y", y * 100 + "%");
+    el.style.setProperty("--tilt-x", (0.5 - y) * 6 + "deg");
+    el.style.setProperty("--tilt-y", (x - 0.5) * 6 + "deg");
+  }
+  return h(
+    "div",
+    {
+      className: "dk-print",
+      "aria-live": "polite",
+      "aria-atomic": true,
+      onPointerDown(e) {
+        start.current =
+          e.isPrimary && e.pointerType !== "mouse"
+            ? { x: e.clientX, y: e.clientY, id: e.pointerId }
+            : null;
+      },
+      onPointerMove: track,
+      onPointerCancel() {
+        start.current = null;
+      },
+      onPointerUp(e) {
+        const from = start.current;
+        start.current = null;
+        if (!from || from.id !== e.pointerId) return;
+        const dx = e.clientX - from.x;
+        if (Math.abs(dx) > Math.max(45, 1.6 * Math.abs(e.clientY - from.y)))
+          step(dx < 0 ? 1 : -1);
+      },
+    },
+    h(Face, { card, mode: "full", key: card.id }),
+  );
+}
+
 const defaults = {
   query: "",
   group: "",
@@ -21,6 +79,7 @@ const defaults = {
   sort: "",
   rarity: "",
   available: false,
+  favorites: false,
   page: 0,
 };
 const types = {
@@ -105,6 +164,24 @@ export function Decks({
   const [message, say] = useState("");
   const [discard, setDiscard] = useState(false);
   const [preview, inspect] = useState(null);
+  const [art, setArt] = useState(false);
+  const [favorites, setFavorites] = useState(loadFavorites);
+  const [temporary, setTemporary] = useState(false);
+  // Freeze the filter until dismissal so removing the last favorite never
+  // changes the card under the player's finger or strands the open dialog.
+  const openedWith = useRef(null);
+  const favoriteIds = preview == null ? favorites : openedWith.current;
+  function toggleFavorite(id) {
+    const next = new Set(favorites);
+    if (!next.delete(id)) next.add(id);
+    setFavorites(next);
+    try {
+      localStorage.setItem(favoritesKey, JSON.stringify([...next]));
+      setTemporary(false);
+    } catch {
+      setTemporary(true);
+    }
+  }
   const [hand, setHand] = useState(null);
   const gallery = useRef(null);
   const scroller = useRef(null);
@@ -138,6 +215,7 @@ export function Decks({
   }
   const matches = (mine ? current : cards).filter(
     (c) =>
+      (!filter.favorites || favoriteIds.has(c.id)) &&
       (!group ||
         (group === "shared"
           ? c.division == null
@@ -178,6 +256,7 @@ export function Decks({
     setHand(game.players.you.hand.map((id) => byID.get(id)));
   }
   function browse(next, selection = null) {
+    setArt(false);
     setHand(null);
     inspect(null);
     pick(selection);
@@ -284,10 +363,14 @@ export function Decks({
       { key: c.id, className: "dk-tile" },
       button(
         h(Face, { card: c, mode: "inhand" }),
-        () => inspect(page * PAGE + index),
+        () => {
+          openedWith.current = favorites;
+          inspect(page * PAGE + index);
+        },
         {
           className: "dk-view",
-          "aria-label": "Inspect " + c.name,
+          "aria-label":
+            "Inspect " + c.name + (favorites.has(c.id) ? ", favorite" : ""),
           "aria-haspopup": "dialog",
         },
       ),
@@ -329,11 +412,20 @@ export function Decks({
     );
   }
   function dismiss() {
-    const next = Math.floor(preview / PAGE);
+    const remaining = filter.favorites
+      ? results.filter((c) => favorites.has(c.id))
+      : results;
+    const at = remaining.indexOf(viewed);
+    const index = at >= 0 ? at : Math.min(preview, remaining.length - 1);
+    const next = Math.max(0, Math.floor(index / PAGE));
+    setArt(false);
     inspect(null);
     if (next !== page) change({ page: next });
     requestAnimationFrame(() =>
-      scroller.current?.querySelectorAll(".dk-view")[preview % PAGE]?.focus(),
+      (
+        scroller.current?.querySelectorAll(".dk-view")[index % PAGE] ??
+        scroller.current?.querySelector(".dk-favorites")
+      )?.focus(),
     );
   }
   return h(
@@ -457,13 +549,25 @@ export function Decks({
             h(
               "div",
               { className: "dk-filters" },
-              h("input", {
-                type: "search",
-                "aria-label": "Search cards",
-                placeholder: "Search names, effects, roles…",
-                value: query,
-                onChange: (e) => change({ query: e.target.value }),
-              }),
+              h(
+                "div",
+                { className: "dk-search" },
+                h("input", {
+                  type: "search",
+                  "aria-label": "Search cards",
+                  placeholder: "Search cards, effects…",
+                  value: query,
+                  onChange: (e) => change({ query: e.target.value }),
+                }),
+                button(
+                  "Favorites",
+                  () => change({ favorites: !filter.favorites }),
+                  {
+                    className: "dk-favorites",
+                    "aria-pressed": filter.favorites,
+                  },
+                ),
+              ),
               select("group", "Division", {
                 ...Object.fromEntries(divisions.map((d) => [d.id, d.faction])),
                 shared: "Shared cards",
@@ -521,7 +625,9 @@ export function Decks({
         : h(
             "div",
             { className: "dk-empty" },
-            "No matching cards. ",
+            filter.favorites && !favorites.size
+              ? "Inspect a card and tap Favorite to keep it here. "
+              : "No matching cards. ",
             button("Clear filters", () => change(defaults)),
           ),
       !hand &&
@@ -540,7 +646,7 @@ export function Decks({
         "dialog",
         {
           ref: gallery,
-          className: "dk-gallery",
+          className: "dk-gallery" + (art ? " dk-unframed" : ""),
           "aria-label": "Inspect card",
           onCancel: (e) => {
             e.preventDefault();
@@ -571,11 +677,41 @@ export function Decks({
               disabled: preview === results.length - 1,
             }),
           ),
+          h(GalleryCard, {
+            card: viewed,
+            art,
+            step: (delta) =>
+              inspect(
+                Math.max(0, Math.min(results.length - 1, preview + delta)),
+              ),
+          }),
           h(
             "div",
-            { "aria-live": "polite", "aria-atomic": true },
-            h(Face, { card: viewed, mode: "full" }),
+            { className: "dk-tools" },
+            button(art ? "Card" : "Artwork", () => setArt(!art)),
+            button(
+              favorites.has(viewed.id) ? "Favorited" : "Favorite",
+              () => toggleFavorite(viewed.id),
+              {
+                "aria-pressed": favorites.has(viewed.id),
+              },
+            ),
+            swapButton(viewed),
           ),
+          temporary &&
+            h(
+              "p",
+              { role: "status" },
+              "Device storage unavailable. Favorites last until you leave the editor.",
+            ),
+          !art &&
+            h(
+              "div",
+              { className: "dk-side-rules" },
+              h("b", null, viewed.attribute),
+              " · ",
+              viewed.text,
+            ),
           picked
             ? comparison(viewed)
             : h(
@@ -585,7 +721,6 @@ export function Decks({
                 " · ",
                 viewed.catalogType,
               ),
-          swapButton(viewed),
         ),
       ),
     discard &&

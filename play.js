@@ -1,9 +1,18 @@
+import { reconstruct, decision, trials, trialPosition } from "./replay.js";
 import { preparePaintings } from "./assets/card-illustration-core.js";
 import { portrait } from "./portraits.js";
 import { ce as React, by } from "./runtime.js";
-import { Do, competitiveIssue, dn, zl, P1, powers } from "./engine.js";
+import {
+  xt as combatStats,
+  Do,
+  competitiveIssue,
+  dn,
+  zl,
+  P1,
+  powers,
+} from "./engine.js";
 import { Decks } from "./decks.js";
-import { ry as Board } from "./board.js";
+import { ry as Board, Face } from "./board.js";
 import { dy as unlock, my as effect } from "./sound.js";
 import {
   route,
@@ -109,6 +118,7 @@ function App({ catalog }) {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  const [review, setReview] = useState(null);
   const [active, setActive] = useState(null);
   const [warning, warn] = useState("");
   const [sheet, show] = useState("");
@@ -124,6 +134,14 @@ function App({ catalog }) {
   const [rival, setRival] = useState(0);
   const completed = Object.keys(profile.stars).length;
   const [stage, setStage] = useState(Math.min(19, completed));
+  const track = useRef(null);
+  useLayoutEffect(() => {
+    const rail = track.current;
+    const entry = rail?.children[stage];
+    if (entry)
+      rail.scrollLeft =
+        entry.offsetLeft - (rail.clientWidth - entry.offsetWidth) / 2;
+  }, [stage, mode, !!active, sheet === "deck"]);
   const divisions = React.useMemo(() => [null, ...Do(catalog)], [catalog]);
   const options = divisions.slice(1).map((d) => [d.id, d.faction]);
   const saved =
@@ -152,6 +170,7 @@ function App({ catalog }) {
     return () => window.removeEventListener("beforeinstallprompt", capture);
   }, []);
   useEffect(() => {
+    if (game?.fx) window.arenaNative?.feedback(game.fx.kind);
     if (game?.fx && !profile.muted) effect(game.fx.kind, false);
   }, [game?.fx?.id, match?.seed]);
   function enter(config) {
@@ -178,7 +197,7 @@ function App({ catalog }) {
       first: config.first ?? (Math.random() < 0.5 ? "you" : "rival"),
     };
     const game = deal(catalog, match, deck);
-    const session = { match, game };
+    const session = { match, game, tape: { deck, inputs: [] } };
     update({ lastMode: mode, saves: { ...profile.saves, [mode]: session } });
     close();
     setActive(session);
@@ -187,16 +206,36 @@ function App({ catalog }) {
     if (!action || game.winner) return;
     const next = dn(game, action);
     if (next === game) return;
-    const session = { match, game: next };
+    if (active.trial != null) {
+      if (next.winner === "you" && next.turnNumber === game.turnNumber) {
+        update({ solved: { ...profile.solved, [active.trial]: true } });
+      }
+      setActive({
+        ...active,
+        game: next,
+        expired: next.turnNumber !== game.turnNumber,
+      });
+      return;
+    }
+    if (active.practice) {
+      setActive({ ...active, game: next });
+      return;
+    }
+    const tape = active.tape && {
+      ...active.tape,
+      inputs: [...active.tape.inputs, action],
+    };
+    const session = { match, game: next, tape };
     if (next.winner) {
-      setProfile((p) => settle(p, match, next));
+      if (tape) tape.lp = [next.players.you.lp, next.players.rival.lp];
+      setProfile((p) => settle(p, { ...match, tape }, next));
       if (next.winner === "you" && match.mode === "campaign")
         setStage(Math.min(19, match.stage + 1));
     } else update({ saves: { ...profile.saves, [match.mode]: session } });
     setActive(session);
   }
   useEffect(() => {
-    if (!game || game.winner || paused) return;
+    if (!game || game.winner || paused || active.expired) return;
     const auto = !game.pending && ["draw", "standby"].includes(game.phase);
     if (!auto && zl(game) !== "rival") return;
     const timer = setTimeout(
@@ -207,13 +246,35 @@ function App({ catalog }) {
   }, [game, profile.pace, paused]);
   const pace = (pace) => update({ pace });
   const mute = () => update({ muted: !profile.muted });
+  function beginTrial(index) {
+    setPaused(false);
+    setActive(trialPosition(catalog, index));
+  }
+  if (active?.expired)
+    return h(
+      "main",
+      { className: "home" },
+      h(
+        Sheet,
+        { title: "Turn ended", close: () => setActive(null) },
+        h(
+          "p",
+          null,
+          "The rival survived. Retry the same hand and finish the duel before passing the turn.",
+        ),
+        button("Retry puzzle", () => beginTrial(active.trial), "gold"),
+        button("Puzzles", () => setActive(null)),
+      ),
+    );
   if (game)
     return h(
       React.Fragment,
       null,
       warning && h("div", { role: "alert" }, warning),
       h(Board, {
-        key: match.seed,
+        key: match.seed + "/" + (active.attempt || 0),
+        practice: !!active.practice,
+        puzzle: active.trial != null,
         game,
         muted: profile.muted,
         pace: profile.pace,
@@ -221,13 +282,19 @@ function App({ catalog }) {
         onPause: setPaused,
         finalStage: match.stage === 19,
         resultText:
-          game.winner === "you" && match.mode === "campaign"
-            ? "Stage " +
-              (match.stage + 1) +
-              " · " +
-              mastery(game) +
-              " / 3 stars"
-            : "",
+          active.trial != null
+            ? "Puzzle " +
+              pad(active.trial + 1) +
+              (game.winner === "you" ? " solved" : " · Try again")
+            : !active.practice &&
+                game.winner === "you" &&
+                match.mode === "campaign"
+              ? "Stage " +
+                (match.stage + 1) +
+                " · " +
+                mastery(game) +
+                " / 3 stars"
+              : "",
         record: profile,
         onPace: pace,
         onAction: act,
@@ -236,14 +303,21 @@ function App({ catalog }) {
           setPaused(false);
           setActive(null);
         },
-        onRematch: () =>
-          enter(
-            match.mode === "daily"
-              ? match
-              : { ...match, seed: undefined, first: undefined },
-          ),
+        onRematch: active.practice
+          ? () =>
+              setActive({
+                ...active,
+                game: active.practice,
+                attempt: (active.attempt || 0) + 1,
+              })
+          : () =>
+              enter(
+                match.mode === "daily"
+                  ? match
+                  : { ...match, seed: undefined, first: undefined },
+              ),
         onNext:
-          match.mode === "campaign" && game.winner === "you"
+          !active.practice && match.mode === "campaign" && game.winner === "you"
             ? () => {
                 if (match.stage === 19) {
                   setActive(null);
@@ -332,7 +406,10 @@ function App({ catalog }) {
       ),
       h(
         "section",
-        { className: "keyart" },
+        {
+          className: "keyart",
+          "data-chapter": mode === "campaign" ? Math.floor(stage / 5) : 3,
+        },
         h(
           "div",
           { className: "scene" },
@@ -408,6 +485,7 @@ function App({ catalog }) {
               () => (saved ? show("replace") : start()),
               saved ? "" : "gold",
             ),
+            mode === "campaign" && button("Puzzles", () => show("puzzles")),
           ),
           saved &&
             h(
@@ -438,10 +516,10 @@ function App({ catalog }) {
           ),
           h(
             "div",
-            { className: "track" },
+            { className: "track", ref: track },
             route.map((id, i) =>
               button(
-                pad(i + 1),
+                h(React.Fragment, null, portrait(id), h("b", null, pad(i + 1))),
                 () => setStage(i),
                 profile.stars[i] ? "cleared" : "",
                 {
@@ -529,6 +607,40 @@ function App({ catalog }) {
         ),
       ),
     ),
+    sheet === "puzzles" &&
+      h(
+        Sheet,
+        { title: "Win in one turn", close },
+        h(
+          "p",
+          null,
+          "Finish the duel before the rival takes a turn. Each puzzle begins in Main Phase 1. Your campaign and record stay untouched.",
+        ),
+        h(
+          "h3",
+          null,
+          Object.keys(profile.solved || {}).length + " / 20 solved",
+        ),
+        trials.map(([d, stage], i) =>
+          button(
+            h(
+              "span",
+              { className: "trial-row" },
+              portrait(d),
+              h(
+                "span",
+                null,
+                h("small", null, pad(i + 1) + " · " + divisions[d].overseer),
+                h("strong", null, "vs " + divisions[route[stage]].faction),
+              ),
+              profile.solved?.[i] ? "Solved" : "Play",
+            ),
+            () => beginTrial(i),
+            "trial",
+            { key: d },
+          ),
+        ),
+      ),
     sheet === "replace" &&
       h(
         Sheet,
@@ -654,6 +766,25 @@ function App({ catalog }) {
             setInstall(null);
           }),
       ),
+    sheet === "review" &&
+      h(
+        Sheet,
+        {
+          title: "Duel replay",
+          close: () => {
+            setReview(null);
+            show("record");
+          },
+        },
+        h(Replay, {
+          review,
+          practice: (position) => {
+            setPaused(false);
+            setActive({ match: review, game: position, practice: position });
+          },
+          catalog,
+        }),
+      ),
     sheet === "record" &&
       h(
         Sheet,
@@ -684,6 +815,15 @@ function App({ catalog }) {
               m.turns +
               " · " +
               m.reason,
+            m.tape &&
+              button(
+                "Replay",
+                () => {
+                  setReview(m);
+                  show("review");
+                },
+                "reviewBtn",
+              ),
           ),
         ),
       ),
@@ -711,3 +851,139 @@ fetch("/data/card-art-catalog.json")
   .catch(() =>
     root.render(button("Catalog unavailable · Retry", () => location.reload())),
   );
+
+function Replay({ review, catalog, practice }) {
+  const frames = React.useMemo(
+    () => reconstruct(catalog, review),
+    [catalog, review],
+  );
+  const [index, seek] = useState(0);
+  const [playing, play] = useState(false);
+  useEffect(() => {
+    if (!playing || !frames) return;
+    if (index === frames.length - 1) {
+      play(false);
+      return;
+    }
+    const timer = setTimeout(
+      () => seek(index + 1),
+      frames[index].fx?.kind === "phase" ? 620 : 1450,
+    );
+    return () => clearTimeout(timer);
+  }, [index, playing, frames]);
+  if (!frames)
+    return h(
+      "p",
+      null,
+      "This match could not be reproduced under the current rules. Your record is intact.",
+    );
+  const g = frames[index];
+  const last = frames.length - 1;
+  const jump = (i) => {
+    play(false);
+    seek(i);
+  };
+  const retry = frames.findLastIndex((f, i) => i <= index && decision(f));
+  const next = frames.findIndex((f, i) => i > index && decision(f));
+  function side(id) {
+    const p = g.players[id];
+    return h(
+      "div",
+      { className: "replay-side " + id },
+      h(
+        "div",
+        { className: "replay-score" },
+        portrait(p.division),
+        h("b", null, p.name),
+        h("strong", null, p.lp + " LP"),
+      ),
+      h(
+        "div",
+        { className: "replay-line" },
+        p.monsters.map((unit, i) =>
+          h(
+            "div",
+            { key: i, className: unit?.faceDown ? "hidden-unit" : "" },
+            unit &&
+              (unit.faceDown
+                ? h("span", { "aria-label": "Set monster" })
+                : h(Face, {
+                    card: g.defs[unit.cardId],
+                    mode: "mini",
+                    stats: combatStats(g, id, i),
+                    position: unit.position,
+                  })),
+          ),
+        ),
+      ),
+      h(
+        "small",
+        null,
+        p.hand.length +
+          " hand · " +
+          p.spells.filter(Boolean).length +
+          " back row · " +
+          p.deck.length +
+          " deck",
+      ),
+    );
+  }
+  return h(
+    "div",
+    { className: "replay" },
+    side("rival"),
+    h(
+      "div",
+      { className: "replay-event" },
+      h(
+        "small",
+        null,
+        "Turn " +
+          g.turnNumber +
+          " · " +
+          (g.turn === "you" ? "You" : "Rival") +
+          " · " +
+          index +
+          " / " +
+          last,
+      ),
+      h("div", null, g.log.at(-1)?.text),
+    ),
+    side("you"),
+    h("input", {
+      type: "range",
+      min: 0,
+      max: last,
+      value: index,
+      "aria-label": "Replay move",
+      onChange: (e) => jump(+e.target.value),
+    }),
+    h(
+      "div",
+      { className: "transport" },
+      button("Back", () => jump(index - 1), "", { disabled: !index }),
+      button(playing ? "Pause" : index === last ? "Restart" : "Play", () => {
+        if (index === last) seek(0);
+        play(!playing);
+      }),
+      button("Step", () => jump(index + 1), "", { disabled: index === last }),
+    ),
+    h(
+      "div",
+      { className: "transport" },
+      button("Next decision", () => jump(next), "", { disabled: next < 0 }),
+      button("Practice", () => practice(frames[retry]), "gold", {
+        disabled: retry < 0,
+      }),
+    ),
+    h(
+      "p",
+      null,
+      retry < 0
+        ? "Advance to your first decision to practice."
+        : "Retry your decision at move " +
+            retry +
+            ". Practice leaves your scores and saves untouched.",
+    ),
+  );
+}
