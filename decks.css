@@ -308,3 +308,96 @@
 .dk-choice button {
   flex-shrink: 0;
 }
+
+/* Card faces share the same square crop across hand, field and collection. */
+.aa-paint {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  background: #081222;
+}
+.aa-paint::before {
+  content: "";
+  position: absolute;
+  width: 104%;
+  width: max(104cqh, 104cqw);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-size: 500% 400%;
+  background-position: calc(var(--col) * 25%) calc(var(--row) * 100% / 3);
+}
+.aa-paint[data-sheet="agents"]::before {
+  background-image: url(/agents.webp);
+}
+.aa-paint[data-sheet="wardens"]::before {
+  background-image: url(/wardens.webp);
+}
+.aa-paint[data-sheet="relics"]::before {
+  background-image: url(/relics.webp);
+}
+.aa-paint[data-sheet="vistas"]::before {
+  background-image: url(/vistas.webp);
+}
+.aa-paint[data-sheet="overseers"]::before {
+  background-image: url(/overseers.webp);
+}
+.aa-paint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    140deg,
+    transparent 54%,
+    color-mix(in srgb, var(--foil) 20%, transparent)
+  );
+  box-shadow: inset 0 -10px 15px #03081470;
+}
+.aa-paint .aa-card-illustration {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border: 0;
+}
+.aa-paint .aa-name-insignia {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 5px;
+  border: 1px solid var(--foil);
+  font: 700 11px/1.1 monospace;
+  color: white;
+  background: #050a18db;
+  border-radius: 4px;
+}
+@container (max-width: 96px) or (max-height: 74px) {
+  .aa-paint .aa-name-insignia {
+    display: none;
+  }
+}
+.dk-art:not(.portrait) {
+  aspect-ratio: 1;
+  border-bottom: 2px solid var(--accent);
+}
+.dk-art .aa-paint::before,
+.full .aa-paint::before {
+  filter: hue-rotate(var(--shift));
+}
+.dk-tile {
+  background: linear-gradient(155deg, #1a2a42, #0a1323 80%);
+  box-shadow: 0 6px 14px #0003;
+}
+.dk-tile:focus-within {
+  border-color: var(--accent);
+}
+@media (hover: hover) {
+  .dk-tile:hover {
+    border-color: var(--accent);
+  }
+}

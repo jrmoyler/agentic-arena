@@ -1,6 +1,13 @@
 import { portrait } from "./portraits.js";
 import { ce as React } from "./runtime.js";
-import { Ma, Hu, Do, validDeck } from "./engine.js";
+import {
+  Ma,
+  Hu,
+  Do,
+  validDeck,
+  competitiveDeck,
+  competitiveIssue,
+} from "./engine.js";
 import { renderCardIllustration } from "./assets/card-illustration-core.js";
 export { validDeck };
 
@@ -38,7 +45,7 @@ function issue(cards, division) {
 
 const Art = React.memo(({ raw }) =>
   raw.type === "Overseer"
-    ? portrait(raw.division, "dk-art")
+    ? portrait(raw.division, "dk-art", raw.id)
     : h("div", {
         className: "dk-art",
         "aria-hidden": true,
@@ -50,7 +57,14 @@ function button(label, onClick, props = {}) {
   return h("button", { type: "button", onClick, ...props }, label);
 }
 
-export function Decks({ catalog, division, deck, onSave, onClose }) {
+export function Decks({
+  catalog,
+  division,
+  competitive,
+  deck,
+  onSave,
+  onClose,
+}) {
   const { starter, divisions, byID, cards } = useMemo(() => {
     const cards = catalog.map((raw) => {
       const c = Ma(raw);
@@ -71,15 +85,20 @@ export function Decks({ catalog, division, deck, onSave, onClose }) {
       };
     });
     return {
-      starter: Hu(catalog, division, 1),
+      starter: competitive
+        ? competitiveDeck(catalog, division)
+        : Hu(catalog, division, 1),
       divisions: Do(catalog),
       byID: new Map(cards.map((c) => [c.id, c])),
       cards,
     };
-  }, [catalog, division]);
+  }, [catalog, division, competitive]);
   const home = divisions[division - 1].faction;
   const [history, setHistory] = useState(() => [
-    validDeck(catalog, division, deck) ? deck : null,
+    validDeck(catalog, division, deck) &&
+    (!competitive || !competitiveIssue(catalog, division, deck))
+      ? deck
+      : null,
   ]);
   const [mine, setMine] = useState(true);
   const [picked, pick] = useState(null);
@@ -128,6 +147,10 @@ export function Decks({ catalog, division, deck, onSave, onClose }) {
   }
   function swap(incoming, outgoing) {
     const updated = ids.map((id) => (id === outgoing.id ? incoming.id : id));
+    if (competitive) {
+      const reason = competitiveIssue(catalog, division, updated);
+      if (reason) return say(reason);
+    }
     if (!validDeck(catalog, division, updated))
       return say("This exchange is unavailable. Check the deck limits.");
     commit(updated, incoming.name + " replaced " + outgoing.name + ".");
@@ -174,15 +197,23 @@ export function Decks({ catalog, division, deck, onSave, onClose }) {
     const inDeck = ids.includes(c.id);
     const incoming = mine ? picked : c;
     const outgoing = mine ? c : picked;
+    const overLimit =
+      competitive &&
+      picked &&
+      incoming.kind !== "monster" &&
+      current.filter((x) => x !== outgoing && x.effect === incoming.effect)
+        .length >= 3;
     const problem =
       !mine && inDeck
         ? "In deck"
-        : picked
-          ? issue(
-              current.map((x) => (x === outgoing ? incoming : x)),
-              division,
-            )
-          : "";
+        : overLimit
+          ? "Effect limit · 3"
+          : picked
+            ? issue(
+                current.map((x) => (x === outgoing ? incoming : x)),
+                division,
+              )
+            : "";
     const action =
       problem ||
       (picked
@@ -228,7 +259,12 @@ export function Decks({ catalog, division, deck, onSave, onClose }) {
         null,
         home,
         " ",
-        h("span", null, "/ ", saved ? "Custom" : "Starter"),
+        h(
+          "span",
+          null,
+          "/ ",
+          competitive ? "Competitive" : saved ? "Custom" : "Starter",
+        ),
       ),
       button("Save deck", () => onSave(saved), {
         className: "dk-apply",
@@ -302,6 +338,8 @@ export function Decks({ catalog, division, deck, onSave, onClose }) {
         ") and 12 monsters at level 4 or below (",
         counts.basic,
         "). Limit one Ultimate.",
+        competitive &&
+          " Competitive decks allow three cards per spell or trap effect.",
       ),
       h(
         "div",

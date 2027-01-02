@@ -1,4 +1,4 @@
-import { B1, Do, Hu, validDeck } from "./engine.js";
+import { B1, Do, Hu, validDeck, competitiveDeck } from "./engine.js";
 
 // Order is independent of catalog order. AXIS holds the final gate.
 export const route = [
@@ -63,6 +63,7 @@ export function deal(catalog, match, deck) {
   const divisions = Do(catalog);
   const you = divisions[division - 1].faction;
   const foe = divisions[rival - 1].faction;
+  const competitive = mode === "duel" && level === 3;
   const game = B1({
     catalog,
     seed,
@@ -73,13 +74,15 @@ export function deal(catalog, match, deck) {
     yourFaction: you,
     rivalName: foe,
     rivalFaction: foe,
-    aiLevel: level,
+    aiLevel: competitive ? 2 : level,
+    rivalDeck: competitive ? competitiveDeck(catalog, rival) : undefined,
     rivalTier:
       mode === "campaign"
         ? campaign(match.stage, division).rivalTier
         : undefined,
-    yourDeck:
-      mode !== "daily" && validDeck(catalog, division, deck)
+    yourDeck: competitive
+      ? (deck ?? competitiveDeck(catalog, division))
+      : mode !== "daily" && validDeck(catalog, division, deck)
         ? deck
         : Hu(catalog, division, 1),
   });

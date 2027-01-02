@@ -82,6 +82,88 @@ export function validDeck(catalog, division, ids) {
   );
 }
 
+// Constructed is opt-in. Existing campaign decks and game snapshots retain their rules.
+export function competitiveIssue(catalog, division, ids) {
+  if (!validDeck(catalog, division, ids)) return "Choose a legal 40-card deck.";
+  const selected = new Set(ids);
+  const counts = new Map();
+  for (const raw of catalog) {
+    if (!selected.has(raw.id)) continue;
+    const card = duelCard(raw);
+    if (card.kind === "monster") continue;
+    const copies = (counts.get(card.effect) ?? 0) + 1;
+    if (copies > 3)
+      return (
+        "Limit 3 of the same Spell or Trap effect. Check " + card.name + "."
+      );
+    counts.set(card.effect, copies);
+  }
+  return "";
+}
+
+// Each division has one public, deterministic list, used identically on both sides.
+// Prefer home support. Rotating the guest pool keeps ties from always selecting
+// the same division's art without looking at the opponent or the match seed.
+export function competitiveDeck(catalog, division) {
+  const pool = catalog.map(duelCard);
+  const home = (c) => c.division === division;
+  const offset = Math.floor((pool.length * (division - 1)) / 20);
+  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
+  const support = rotated
+    .filter((c) => !c.level)
+    .sort((a, b) => Number(home(b)) - Number(home(a)));
+  const cards = [];
+  function select(effect, copies) {
+    cards.push(...support.filter((c) => c.effect === effect).slice(0, copies));
+  }
+  select("wipe", 1);
+  select("field", 1);
+  for (const effect of ["draw2", "mirror", "hole", "smite"]) select(effect, 3);
+  // The two defensive divisions trade flex slots for field recovery and tempo.
+  const defensive = [10, 16].includes(division);
+  select("recover", defensive ? 3 : 2);
+  select("negateSpell", 2);
+  select("bounce", defensive ? 3 : 2);
+  select("equip", 2);
+  const themes = [
+    ["pump", "bolt"],
+    ["draw1", "mission"],
+    ["negateAttack", "barrier"],
+    ["draw1", "pump"],
+    ["bolt", "negateAttack"],
+  ];
+  const preferences = {
+    11: ["negateAttack", "draw1"],
+    19: ["healSpell", "barrier"],
+    5: ["mission", "barrier"],
+  };
+  if (!defensive)
+    for (const effect of preferences[division] ??
+      themes[(division - 1) % themes.length])
+      select(effect, 1);
+  const monsters = rotated
+    .filter((c) => c.level > 0 && c.level <= 4)
+    .sort((a, b) => b.atk - a.atk);
+  // Reduce guest ATK density for divisions with strong inherent combat bonuses.
+  const need = Math.max(
+    { 3: 11, 5: 12, 7: 11, 8: 10, 19: 14 }[division] ?? 6,
+    20 - cards.filter(home).length,
+  );
+  const tributes = { 3: 1, 4: 1, 5: 1, 7: 1, 8: 2, 19: 2 }[division] ?? 0;
+  cards.push(
+    ...rotated
+      .filter((c) => home(c) && c.level > 4)
+      .sort((a, b) => b.atk - a.atk)
+      .slice(0, tributes),
+  );
+  cards.push(...monsters.filter(home).slice(0, need - tributes));
+  cards.push(...monsters.filter((c) => !home(c)).slice(0, 40 - cards.length));
+  return shuffle(
+    cards.map((c) => c.id),
+    division * 97,
+  ).items;
+}
+
 function shuffledDeck(ids, defs, seed) {
   const deck = shuffle(ids, seed);
   // Guarantee a playable opener without adding or copying any cards.
@@ -615,11 +697,27 @@ function makePlayer(e, t, n, l) {
   };
 }
 function startDuel(e) {
-  if (e.yourDeck != null && !validDeck(e.catalog, e.yourDivision, e.yourDeck))
+  if (e.rivalDeck != null) {
+    const rivalIssue = competitiveIssue(
+      e.catalog,
+      e.rivalDivision,
+      e.rivalDeck,
+    );
+    const playerIssue = competitiveIssue(e.catalog, e.yourDivision, e.yourDeck);
+    if (rivalIssue)
+      throw new Error("Invalid competitive rival deck. " + rivalIssue);
+    if (playerIssue)
+      throw new Error("Invalid competitive player deck. " + playerIssue);
+  } else if (
+    e.yourDeck != null &&
+    !validDeck(e.catalog, e.yourDivision, e.yourDeck)
+  )
     throw new Error("Invalid custom deck");
   // Deck membership is independent, even in mirror matches.
   let t = e.yourDeck ?? starterDeck(e.catalog, e.yourDivision, e.seed),
-    l = starterDeck(e.catalog, e.rivalDivision, e.seed + 101, e.rivalTier);
+    l =
+      e.rivalDeck ??
+      starterDeck(e.catalog, e.rivalDivision, e.seed + 101, e.rivalTier);
   let u = {};
   for (let r of [...t, ...l]) {
     let g = e.catalog.find((m) => m.id === r);
@@ -648,6 +746,7 @@ function startDuel(e) {
       winner: null,
       winReason: "",
       aiLevel: e.aiLevel,
+      ...(e.rivalDeck ? { competitive: true } : {}),
       lastAction: "deal",
     };
   for (let r of ["you", "rival"])
@@ -2280,7 +2379,11 @@ function planSummon(game, side) {
         (u.effect === "flipDestroy" || u.effect === "flipDraw") &&
         game.players[opponent(side)].monsters.some(Boolean)
           ? "set"
-          : "atk",
+          : game.competitive &&
+              [10, 16].includes(game.players[t].division) &&
+              u.def > u.atk
+            ? "def"
+            : "atk",
       E = { type: "normalSummon", handIndex: l, mode: b, tributes: m, zone: g },
       x =
         (b === "set" ? 1400 : u.atk) -

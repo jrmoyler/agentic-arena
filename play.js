@@ -1,6 +1,7 @@
+import { preparePaintings } from "./assets/card-illustration-core.js";
 import { portrait } from "./portraits.js";
 import { ce as React, by } from "./runtime.js";
-import { Do, dn, zl, P1, powers } from "./engine.js";
+import { Ma, Do, competitiveIssue, dn, zl, P1, powers } from "./engine.js";
 import { Decks } from "./decks.js";
 import { ry as Board } from "./board.js";
 import { dy as unlock, my as effect } from "./sound.js";
@@ -115,7 +116,11 @@ function App({ catalog }) {
   const [mode, choose] = useState(
     profile.lastMode in modes ? profile.lastMode : "campaign",
   );
-  const [level, setLevel] = useState(1);
+  const [level, setLevel] = useState(
+    profile.saves.duel?.match.level ?? profile.duelLevel ?? 1,
+  );
+  const competitive = mode === "duel" && level === 3;
+  const deckKey = competitive ? "competitiveDecks" : "decks";
   const [rival, setRival] = useState(0);
   const completed = Object.keys(profile.stars).length;
   const [stage, setStage] = useState(Math.min(19, completed));
@@ -152,7 +157,21 @@ function App({ catalog }) {
   function enter(config) {
     setPaused(false);
     const { division, mode } = config;
-    const deck = profile.decks[division];
+    let deck =
+      mode === "duel" && config.level === 3
+        ? profile.competitiveDecks?.[division]
+        : profile.decks[division];
+    if (
+      mode === "duel" &&
+      config.level === 3 &&
+      deck &&
+      competitiveIssue(catalog, division, deck)
+    ) {
+      warn(
+        "Saved competitive deck is invalid. Using the division list for this duel.",
+      );
+      deck = null;
+    }
     const match = {
       ...config,
       seed: config.seed ?? Math.floor(Math.random() * 2147483646) + 1,
@@ -269,10 +288,11 @@ function App({ catalog }) {
     return h(Decks, {
       catalog,
       division,
-      deck: profile.decks[division] || null,
+      competitive,
+      deck: profile[deckKey]?.[division] || null,
       onClose: close,
       onSave: (ids) => {
-        update({ decks: { ...profile.decks, [division]: ids } });
+        update({ [deckKey]: { ...profile[deckKey], [division]: ids } });
         close();
       },
     });
@@ -326,7 +346,9 @@ function App({ catalog }) {
                   chapters[Math.floor(stage / 5)]
               : mode === "daily"
                 ? "UTC  /  " + new Date().toISOString().slice(0, 10)
-                : "EXHIBITION   /   8,000 LP",
+                : competitive
+                  ? "COMPETITIVE   /   8,000 LP"
+                  : "EXHIBITION   /   8,000 LP",
           ),
           h(
             "h1",
@@ -348,8 +370,24 @@ function App({ catalog }) {
                   " against " +
                   enemy.faction +
                   " on Fierce. Resets at midnight UTC."
-                : "Pick a rival or take a random matchup. Try a new deck and learn its timing.",
+                : competitive
+                  ? "Face a constructed rival. Both decks allow up to three cards per spell or trap effect. Your competitive deck saves separately."
+                  : "Pick a rival or take a random matchup. Try a new deck and learn its timing.",
           ),
+          mode === "duel" &&
+            select(
+              "Difficulty",
+              level,
+              [
+                [1, "Measured"],
+                [2, "Fierce"],
+                [3, "Competitive"],
+              ],
+              (value) => {
+                setLevel(value);
+                update({ duelLevel: value });
+              },
+            ),
           h(
             "div",
             { className: "launch" },
@@ -375,7 +413,7 @@ function App({ catalog }) {
             h(
               "span",
               null,
-              "Saved · " +
+              (saved.match.level === 3 ? "Competitive save · " : "Saved · ") +
                 saved.game.players.you.name +
                 " vs " +
                 saved.game.players.rival.name,
@@ -411,8 +449,19 @@ function App({ catalog }) {
                   disabled: i > completed,
                   "aria-pressed": stage === i,
                   "aria-label":
-                    "Stage " + (i + 1) + " " + divisions[id].faction,
-                  title: divisions[id].arena,
+                    "Stage " +
+                    (i + 1) +
+                    " " +
+                    divisions[id].faction +
+                    " · " +
+                    (profile.stars[i] || 0) +
+                    " stars",
+                  title:
+                    divisions[id].arena +
+                    " · " +
+                    (profile.stars[i] || 0) +
+                    " / 3",
+                  "data-stars": profile.stars[i] || 0,
                 },
               ),
             ),
@@ -434,7 +483,11 @@ function App({ catalog }) {
           power(division),
           mode !== "daily" &&
             button(
-              (profile.decks[division] ? "Custom" : "Starter") + " deck · Edit",
+              (competitive
+                ? "Competitive"
+                : profile.decks[division]
+                  ? "Custom"
+                  : "Starter") + " deck · Edit",
               () => show("deck"),
             ),
         ),
@@ -455,14 +508,12 @@ function App({ catalog }) {
             ? power(enemy.id)
             : h("p", null, "Draw a rival from the other 19 divisions."),
           mode === "duel"
-            ? select(
-                "Difficulty",
-                level,
-                [
-                  [1, "Measured"],
-                  [2, "Fierce"],
+            ? h(
+                "span",
+                null,
+                ["", "Measured rival", "Fierce rival", "Competitive rival"][
+                  level
                 ],
-                setLevel,
               )
             : h(
                 "span",
@@ -502,17 +553,43 @@ function App({ catalog }) {
         ),
         route.map((id, i) =>
           button(
-            pad(i + 1) +
-              "   " +
-              divisions[id].faction +
-              "  " +
-              "★".repeat(profile.stars[i] || 0),
+            h(
+              "span",
+              { className: "map-entry" },
+              h("span", {
+                className: "map-art",
+                "aria-hidden": true,
+                style: {
+                  "--x": (id - 1) % 5,
+                  "--y": Math.floor((id - 1) / 5),
+                },
+              }),
+              h(
+                "span",
+                null,
+                h("small", null, pad(i + 1) + " · " + divisions[id].overseer),
+                h("strong", null, divisions[id].arena),
+              ),
+              h(
+                "span",
+                { className: "map-score" },
+                i > completed
+                  ? "Locked"
+                  : profile.stars[i]
+                    ? "★".repeat(profile.stars[i])
+                    : "Play",
+              ),
+            ),
             () => {
               setStage(i);
               close();
             },
             "maprow",
-            { key: id, disabled: i > completed },
+            {
+              key: id,
+              disabled: i > completed,
+              "aria-current": stage === i ? "step" : undefined,
+            },
           ),
         ),
       ),
@@ -602,7 +679,11 @@ function App({ catalog }) {
               " vs " +
               divisions[m.rival].faction,
             h("br"),
-            modes[m.mode] + " · Turn " + m.turns + " · " + m.reason,
+            (m.level === 3 ? "Competitive" : modes[m.mode]) +
+              " · Turn " +
+              m.turns +
+              " · " +
+              m.reason,
           ),
         ),
       ),
@@ -624,6 +705,7 @@ fetch("/data/card-art-catalog.json")
   .then((r) => r.json())
   .then((catalog) => {
     if (catalog.length !== 1200) throw Error();
+    preparePaintings(catalog, Ma);
     root.render(h(App, { catalog }));
   })
   .catch(() =>

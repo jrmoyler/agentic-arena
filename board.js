@@ -81,17 +81,38 @@ function Sheet({ title, close, children }) {
   );
 }
 
-const Face = memo(function Face({ card, mode = "inhand", stats, position }) {
-  const art = React.useMemo(
-    () =>
-      renderCardIllustration({
+// Definitions are immutable and survive each reducer step. Reuse the art when
+// a card moves from hand to field, or when its inspection sheet reopens.
+const illustrations = new WeakMap();
+const Illustration = memo(function Illustration({ card }) {
+  if (card.catalogType === "Overseer")
+    return portrait(card.division, "illustration", card.id);
+  let markup = illustrations.get(card);
+  if (!markup) {
+    markup = {
+      __html: renderCardIllustration({
         ...card,
         title: card.name,
         type: card.catalogType,
         cardId: card.id,
       }),
-    [card],
-  );
+    };
+    illustrations.set(card, markup);
+  }
+  return h("span", {
+    className: "illustration",
+    "aria-hidden": true,
+    dangerouslySetInnerHTML: markup,
+  });
+});
+
+const shortType = {
+  continuous: "∞ Spell",
+  equip: "Equip",
+  field: "Field",
+};
+
+const Face = memo(function Face({ card, mode = "inhand", stats, position }) {
   const defense = position === "defense";
   return h(
     "span",
@@ -100,13 +121,7 @@ const Face = memo(function Face({ card, mode = "inhand", stats, position }) {
       style: { "--tint": divisionColor(card.division) },
     },
     h("strong", {}, card.name),
-    card.catalogType === "Overseer"
-      ? portrait(card.division, "illustration")
-      : h("span", {
-          className: "illustration",
-          "aria-hidden": true,
-          dangerouslySetInnerHTML: { __html: art },
-        }),
+    h(Illustration, { card }),
     mode === "full" &&
       h(
         "small",
@@ -128,7 +143,13 @@ const Face = memo(function Face({ card, mode = "inhand", stats, position }) {
             stats?.def ?? card.def,
             tributeCount(card.level) ? " •T" + tributeCount(card.level) : "",
           )
-      : h("b", {}, typeLabel(card)),
+      : h(
+          "b",
+          { title: typeLabel(card) },
+          mode === "full"
+            ? typeLabel(card)
+            : (shortType[card.kind] ?? typeLabel(card)),
+        ),
   );
 });
 
@@ -412,7 +433,11 @@ function DuelBoard({
           mine ? "Your" : "Rival",
           label,
           unit?.name || (hidden ? "Face down" : "Empty"),
-          stats ? "ATK " + stats.atk + " DEF " + stats.def : "",
+          stats
+            ? "ATK " + stats.atk + " DEF " + stats.def
+            : unit
+              ? typeLabel(unit)
+              : "",
           hot ? "Available target" : "",
         ].join(" ");
       const clash =
@@ -799,7 +824,13 @@ function DuelBoard({
     ),
     h(
       "div",
-      { className: "table-wrap" },
+      {
+        className: "table-wrap",
+        style: {
+          "--venue-x": (rival.division - 1) % 5,
+          "--venue-y": Math.floor((rival.division - 1) / 5),
+        },
+      },
       half("rival"),
       h(
         "div",
@@ -865,7 +896,7 @@ function DuelBoard({
                   : playable(id, index)
                     ? "is-live"
                     : "",
-                { key: id + index, "aria-label": defs[id].name },
+                { key: id, "aria-label": defs[id].name },
               ),
             )
           : h("p", {}, "Hand empty"),

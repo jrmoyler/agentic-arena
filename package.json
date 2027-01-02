@@ -6,7 +6,8 @@
   "scripts": {
     "catalog:extract": "node scripts/extract-card-catalog.mjs",
     "test:art": "node tests/card-art-audit.mjs",
-    "test": "npm run catalog:extract && npm run test:art && node tests/journey.mjs && node tests/engine.mjs",
-    "test:balance": "node tests/balance.mjs --full"
+    "test": "npm run catalog:extract && npm run test:art && node tests/journey.mjs && node tests/engine.mjs && npm run test:competitive",
+    "test:balance": "node tests/balance.mjs --full",
+    "test:competitive": "node tests/competitive.mjs"
   }
 }

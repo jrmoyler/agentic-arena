@@ -57,3 +57,35 @@ const report = {
 };
 
 console.log(JSON.stringify(report, null, 2));
+
+// Also exercise the live painted faces. Every division gets 30 distinct
+// specialist portraits, and each non-monster effect has a consistent visual cue.
+const { preparePaintings } = await import("../assets/card-illustration-core.js");
+const { Ma } = await import("../engine.js");
+preparePaintings(catalog, Ma);
+const live = new Set();
+const faces = new Map();
+const sheets = new Set();
+for (const card of catalog) {
+  const markup = renderCardIllustration(card);
+  const [, sheet, cell] = /data-sheet="([a-z]+)" data-cell="(\d+)"/.exec(markup) || [];
+  assert.ok(sheet && +cell >= 0 && +cell < 20, card.id);
+  assert.ok(markup.includes('data-art-id="' + card.id + '"'));
+  live.add(digest(markup));
+  sheets.add(sheet);
+  if (card.type === "Specialist Agent") {
+    if (!faces.has(card.division)) faces.set(card.division, new Set());
+    faces.get(card.division).add(sheet + cell);
+  }
+}
+assert.equal(live.size, 1200);
+assert.equal(faces.size, 20);
+for (const portraits of faces.values()) assert.equal(portraits.size, 30);
+const cache = await readFile(new URL("../sw.js", import.meta.url), "utf8");
+assert.equal(sheets.size, 5);
+for (const sheet of sheets) {
+  const file = sheet + ".webp";
+  await access(new URL("../" + file, import.meta.url));
+  assert.ok(cache.includes('"/' + file + '"'), file);
+}
+console.log("1,200 painted card compositions and offline image references passed.");

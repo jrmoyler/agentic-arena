@@ -37,6 +37,13 @@ with sync_playwright() as pw:
     for _ in range(2):
         page.locator(".dk-tile button:enabled").first.tap()
     tap("Save deck")
+    def profile():
+        return page.evaluate("JSON.parse(localStorage['arena-journey-v1'])")
+
+    ordinary = profile()["decks"]["1"]
+    tap("Campaign map")
+    assert page.locator(".maprow").count() == 20
+    tap("Close")
     tap("Fight ATLAS")
     tap("Menu")
     tap("Save & exit")
@@ -65,11 +72,34 @@ with sync_playwright() as pw:
     tap("Save & exit")
     assert page.get_by_text("Resume ·").count() == 1
     tap("Free duel")
+    page.get_by_label("Difficulty").select_option("3")
+    tap("Competitive deck · Edit")
+    page.locator(".dk-tile").first.wait_for()
+    art = page.evaluate("AgenticArenaArt.audit()")
+    assert art["visibleCards"] == art["distinctVisibleArtIds"] == 24, art
+    assert page.evaluate("AgenticArenaArt.observer === null")
+    tap("Catalog")
+    for _ in range(2):
+        page.locator(".dk-tile button:enabled").first.tap()
+    tap("Save deck")
+    edited = profile()["competitiveDecks"]["1"]
+    assert len(set(edited)) == 40 and profile()["decks"]["1"] == ordinary
     tap("Start duel")
+    page.locator(".duel").wait_for()
+    state = profile()["saves"]["duel"]["game"]
+    assert state["competitive"] and state["aiLevel"] == 2
+    assert sorted(state["players"]["you"]["hand"] + state["players"]["you"]["deck"]) == sorted(edited)
     tap("Menu")
     tap("Save & exit")
     tap("Daily challenge")
     assert page.get_by_text("Resume ·").count() == 1
+    page.reload()
+    tap("Free duel")
+    page.get_by_text("Resume ·").first.tap()
+    page.locator(".duel").wait_for()
+    assert profile()["saves"]["duel"]["game"]["competitive"]
+    assert profile()["decks"]["1"] == ordinary
+    assert profile()["competitiveDecks"]["1"] == edited
     assert not errors, errors
     browser.close()
 server.shutdown()

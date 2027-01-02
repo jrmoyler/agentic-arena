@@ -217,6 +217,58 @@ function signatureGeometry(seed, primary, secondary) {
   }).join("");
 }
 
+// Allocate distinct faces within a division. Keeping the assignments outside
+// the duel state also lets old serialized definitions pick up the new art.
+const paintings = new Map();
+const relics = {
+  bolt: 0, wipe: 1, healSpell: 2, draw1: 3, bounce: 4,
+  smite: 5, barrier: 6, mirror: 7, hole: 8, recover: 9,
+  negateAttack: 10, pump: 11, field: 12, equip: 13, draw2: 14,
+  mission: 15, synergy: 16, negateSpell: 17,
+};
+
+export function preparePaintings(catalog, definition) {
+  paintings.clear();
+  const faces = new Map();
+  for (const raw of catalog) {
+    const card = definition(raw);
+    const d = card.division - 1;
+    let sheet = "relics";
+    let cell = relics[card.effect] ?? hashString(card.id) % 20;
+    if (card.catalogType === "Overseer") {
+      sheet = "overseers";
+      cell = d;
+    } else if (card.kind === "monster") {
+      if (!faces.has(d)) faces.set(d, new Set());
+      const used = faces.get(d);
+      let slot = (["Guardian", "Operator", "Architect"].includes(card.role) ? 20 : 0) +
+        (d + hashString(card.id) % 20) % 20;
+      while (used.has(slot) && used.size < 40) slot = (slot + 7) % 40;
+      used.add(slot);
+      sheet = slot >= 20 ? "wardens" : "agents";
+      cell = slot % 20;
+    } else if (card.kind === "field" || card.effect === "mission") {
+      sheet = "vistas";
+      cell = d;
+    }
+    paintings.set(card.id, { sheet, cell });
+  }
+}
+
+function paintedCard(id, art, seed, direction, primary, secondary) {
+  const { sheet, cell } = art;
+  const x = cell % 5;
+  const y = Math.floor(cell / 5);
+  const hue = (seed % 31) - 15;
+  return `<span class="aa-paint" data-sheet="${sheet}" data-cell="${cell}" style="--col:${x};--row:${y};--foil:${primary};--shift:${hue}deg">
+    <svg class="aa-card-illustration" viewBox="0 0 188 128" preserveAspectRatio="none" role="presentation" data-art-id="${escapeXml(id)}" data-art-seed="${seed}" data-primary-motif="${direction.primary}" data-secondary-motif="${direction.secondary}" data-composition="${direction.composition}">
+      <g class="aa-unique-geometry">${signatureGeometry(seed, primary, secondary)}</g>
+      <path d="M1 17V1H19M169 127H187V111" stroke="${primary}" stroke-width="2" fill="none"/>
+    </svg>
+    <span class="aa-name-insignia">${escapeXml(direction.glyph)}</span>
+  </span>`;
+}
+
 export function renderCardIllustration(card) {
   const title = String(card.title || card.name || "Unknown Card");
   const signature = `${card.cardId || card.id}|${title}|${card.type}|${card.division}|${card.role}`;
@@ -225,6 +277,8 @@ export function renderCardIllustration(card) {
   const division = Number(card.division);
   const palette = PALETTES[Number.isInteger(division) && division > 0 ? (division - 1) % PALETTES.length : seed % PALETTES.length];
   const [primary, secondary, dark] = palette;
+  const id = card.cardId || card.id;
+  if (paintings.has(id)) return paintedCard(id, paintings.get(id), seed, direction, primary, secondary);
   const environmentKind = ENVIRONMENTS[Number.isInteger(division) && division > 0 ? (division - 1) % ENVIRONMENTS.length : (seed >>> 5) % ENVIRONMENTS.length];
   const layout = seed % 12;
   const leftX = 31 + (layout % 4) * 8;
